@@ -1,0 +1,250 @@
+'use strict';
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const get = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer());
+  const [rom, lineProm, frameProm] = await Promise.all([get('roms/Byte01.rom'), get('roms/DD9_RT5.rom'), get('roms/DD10_RT5.rom')]);
+  const m = new Byte01({ rom, lineProm, frameProm });
+  m.setPalette();
+  window.machine = m;
+
+  const DISKS = [
+    ['', '— пусто —'],
+    ['cpm_sys.kdi', 'Системный диск CP/M + TR-DOS 5.01'],
+    ['trdos504.kdi', 'Системный диск с TR-DOS 5.04'],
+    ['cpm_games1.kdi', 'Игры для CP/M №1'],
+    ['cpm_games2.kdi', 'Игры для CP/M №2'],
+    ['biblio.kdi', 'Программа «Библиотека»'],
+    ['wordstar.kdi', 'Wordstar'],
+    ['byte01.trd', 'TR-DOS: программы для Байт-01 (TRD)'],
+  ];
+  for (const sel of [$('selA'), $('selB')]) for (const [v, t] of DISKS) sel.add(new Option(t, v));
+  $('selA').value = 'cpm_sys.kdi';
+
+  // system disks that carry TR-DOS (loaded via menu item 2); the last one chosen for A: is used
+  // by «Сброс в TR-DOS» and by the TRD/SCL autostart
+  const SYS_DISKS = ['cpm_sys.kdi', 'trdos504.kdi'];
+  let sysDiskName = 'cpm_sys.kdi';
+  const insert = async (drv, name, data) => {
+    if (!name) { m.fdc.drives[drv] = null; return; }
+    const origName = name;
+    if (drv === 0 && SYS_DISKS.includes(name)) sysDiskName = name;
+    if (!data) data = await get('disks/' + name);
+    else data = new Uint8Array(data);
+    if (/\.scl$/i.test(name)) {
+      try { data = Disk.sclToTrd(data); } catch (e) { alert(name + ': ' + e.message); return; }
+      name = name.replace(/\.scl$/i, '.trd');
+    }
+    m.fdc.drives[drv] = new Disk(data, name);
+    // TRD/SCL in A: start TR-DOS right away (it lives on the system disk, Байт-01 has no TR-DOS ROM)
+    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte128') m.resetTrdos();
+    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte01') {
+      const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
+      m.bootTrdos(sys, m.fdc.drives[0], () => { $('status').textContent = 'TR-DOS запущен (' + sysDiskName + '), диск ' + name + ' в A:'; scr.focus(); });
+    }
+  };
+  await insert(0, 'cpm_sys.kdi');
+  $('selA').onchange = () => insert(0, $('selA').value);
+  $('selB').onchange = () => insert(1, $('selB').value);
+  const fileTo = (inp, drv, sel) => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    await insert(drv, f.name, await f.arrayBuffer());
+    sel.add(new Option(f.name, '')); sel.selectedIndex = sel.options.length - 1; inp.value = '';
+  };
+  fileTo($('fA'), 0, $('selA')); fileTo($('fB'), 1, $('selB'));
+  $('bSaveA').onclick = () => {
+    const d = m.fdc.drives[0]; if (!d) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d.data])); a.download = d.name.replace(/(\.\w+)?$/, '$1'); a.click();
+  };
+
+  // ---- tape / snapshots ----
+  const openMedia = async (name, buf) => {
+    const d = new Uint8Array(buf);
+    if (/\.sna$/i.test(name)) m.loadSNA(d);
+    else if (/\.z80$/i.test(name)) m.loadZ80(d);
+    else if (/\.tap$/i.test(name)) { m.tape = new Tape(d, name); $('tapeName').textContent = name + ' — блоков: ' + m.tape.blocks.length; }
+    else if (/\.wav$/i.test(name)) {
+      try { m.tape = Tape.fromWav(d, name); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
+      catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
+    }
+    else if (/\.(kdi|trd|scl|img)$/i.test(name)) { await insert(0, name, buf); $('selA').add(new Option(name, '')); $('selA').selectedIndex = $('selA').options.length - 1; }
+  };
+  $('fTape').onchange = async () => { const f = $('fTape').files[0]; if (f) await openMedia(f.name, await f.arrayBuffer()); $('fTape').value = ''; };
+  $('bPlay').onclick = () => m.tape && m.tape.play(m.totalT());
+  $('bStop').onclick = () => m.tape && m.tape.stop();
+  $('bRew').onclick = () => m.tape && m.tape.rewind();
+  document.addEventListener('dragover', (e) => { e.preventDefault(); $('drop').style.display = 'flex'; });
+  document.addEventListener('dragleave', (e) => { if (e.target === $('drop')) $('drop').style.display = 'none'; });
+  document.addEventListener('drop', async (e) => {
+    e.preventDefault(); $('drop').style.display = 'none';
+    const f = e.dataTransfer.files[0]; if (f) await openMedia(f.name, await f.arrayBuffer());
+  });
+
+  // ---- buttons ----
+  let paused = false;
+  $('bReset').onclick = () => { m.auto = null; m.reset(false); scr.focus(); };
+  $('bBasic').onclick = () => { m.auto = null; m.reset(true); scr.focus(); };
+  // ---- model: «Байт-01» / «Байт» (with the «Совмест.» button) ----
+  let byteRoms = null;
+  let roms128 = null;
+  const HEAD = {
+    byte01: ['ПЭВМ «Байт-01»', 'БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org'],
+    byte: ['ПЭВМ «Байт»', 'БЭМЗ, 1989–1996 · Z80 3.5 МГц · 48К ОЗУ · кнопка «Совмест.» · AY-3-8912 · данные и ПЗУ: zxbyte.org'],
+    byte128: ['ПЭВМ «Байт» 128К', '«Байт» с расширением 128К: порт #7FFD · ПЗУ ZX Spectrum 128 · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
+  };
+  $('selModel').onchange = async () => {
+    const model = $('selModel').value;
+    m.auto = null;
+    if (model === 'byte128' && !roms128) {
+      const files = ['roms/byte128/128-0.rom', 'roms/byte128/128-1.rom', 'roms/byte128/trdos504t.rom'];
+      const rs = await Promise.all(files.map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : null)));
+      const miss = files.filter((f, i) => !rs[i] || rs[i].byteLength !== 16384);
+      if (miss.length) {
+        alert('Для «Байт» 128К нужны ПЗУ (по 16 КБ):\n' + miss.join('\n'));
+        $('selModel').value = m.model; return;
+      }
+      roms128 = { rom0: new Uint8Array(rs[0]), rom1: new Uint8Array(rs[1]), dos: new Uint8Array(rs[2]) };
+    }
+    if (model === 'byte' && !byteRoms) {
+      const [rom, dd66, dd71] = await Promise.all(['roms/byte/byte_dd72_dd73.rom', 'roms/byte/dd66_rt5.bin', 'roms/byte/dd71_rt7.bin'].map(get));
+      byteRoms = { rom, dd66, dd71 };
+    }
+    m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
+    const b = model === 'byte', b01 = model === 'byte01';
+    if (!b) $('cCompat').checked = false; else m.compat = $('cCompat').checked;
+    $('cKvu').checked = b01; $('cKvu').disabled = !b01;
+    $('bNmi').disabled = !b01; $('bBasic').disabled = b; $('bTrdos').disabled = b;
+    $('bBasic').textContent = model === 'byte128' ? 'Сброс в Бейсик 48' : 'Сброс в Бейсик';
+    document.querySelector('header h1, h1').textContent = HEAD[model][0];
+    document.querySelector('header span').textContent = HEAD[model][1];
+    scr.focus();
+  };
+  $('cCompat').onchange = async () => {
+    m.compat = $('cCompat').checked;        // latching button, effective at once
+    if (m.compat && m.model !== 'byte') {   // only «Байт» has it
+      $('selModel').value = 'byte'; await $('selModel').onchange();
+      m.compat = true; $('status').textContent = '«Совмест.» есть только у «Байта» — модель переключена на «Байт»';
+    }
+    scr.focus();
+  };
+  $('bTrdos').onclick = async () => {
+    if (m.model === 'byte128') { m.resetTrdos(); scr.focus(); return; } // shadow TR-DOS ROM
+    if (m.model !== 'byte01') return;
+    const a = m.fdc.drives[0];
+    // a system disk in A: boots itself (its own TR-DOS version); any other disk stays in A: and
+    // TR-DOS comes from the last chosen system disk
+    const sys = a && SYS_DISKS.includes(a.name) ? a : new Disk(await get('disks/' + sysDiskName), sysDiskName);
+    const cur = a || sys;
+    m.bootTrdos(sys, cur, () => { $('status').textContent = 'TR-DOS запущен (' + sys.name + '), в A: ' + cur.name; scr.focus(); });
+    scr.focus();
+  };
+  $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
+  $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Пуск' : 'Пауза'; };
+  $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
+  $('cKvu').onchange = () => { m.kvu = $('cKvu').checked && m.model === 'byte01'; };
+
+  // ---- keyboard ----
+  const scr = $('scr');
+  // Key events go through a queue processed once per emulated frame: a quick tap is kept
+  // pressed for at least HOLD frames and the next key waits for it, so fast typing isn't lost.
+  const HOLD = 3, queue = [], held = {}; // held[code] = { since, releaseAt }
+  const JOY = { Numpad6: 1, Numpad4: 2, Numpad2: 4, Numpad8: 8, Numpad0: 16, NumpadEnter: 16 };
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (JOY[e.code]) { m.kempston |= JOY[e.code]; e.preventDefault(); return; }
+    if (!BYTE_KEYMAP[e.code]) return;
+    e.preventDefault();
+    if (!e.repeat) queue.push(['d', e.code]);
+    resumeAudio();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (JOY[e.code]) { m.kempston &= ~JOY[e.code]; return; }
+    if (!BYTE_KEYMAP[e.code]) return;
+    e.preventDefault();
+    queue.push(['u', e.code]);
+  });
+  function pumpKeys() {
+    const f = m.frames;
+    for (const c in held) if (held[c].releaseAt !== null && f >= held[c].releaseAt) { m.keyUp(c); delete held[c]; }
+    while (queue.length) {
+      const [t, c] = queue[0];
+      if (t === 'd') {
+        // wait while a quick tap is still being held
+        if (Object.values(held).some(h => h.releaseAt !== null)) break;
+        m.keyDown(c); held[c] = { since: f, releaseAt: null };
+      } else if (held[c]) {
+        held[c].releaseAt = Math.max(f, held[c].since + HOLD);
+        if (held[c].releaseAt <= f) { m.keyUp(c); delete held[c]; }
+      }
+      queue.shift();
+    }
+  }
+  window.addEventListener('blur', () => { m.releaseAll(); m.kempston = 0; queue.length = 0; for (const c in held) delete held[c]; });
+
+  // ---- audio ----
+  let ac = null, audioT = 0;
+  function resumeAudio() {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      m.sampleRate = ac.sampleRate;
+    }
+    if (ac.state === 'suspended') ac.resume();
+  }
+  document.addEventListener('mousedown', resumeAudio);
+  let dc = 0;
+  m.audio = (buf) => {
+    if (!ac || ac.state !== 'running' || turbo) return;
+    for (let i = 0; i < buf.length; i++) { dc += (buf[i] - dc) * 0.002; buf[i] -= dc; } // remove DC
+    const b = ac.createBuffer(1, buf.length, ac.sampleRate);
+    b.copyToChannel(buf, 0);
+    const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination);
+    const now = ac.currentTime;
+    if (audioT < now + 0.02 || audioT > now + 0.25) audioT = now + 0.06;
+    s.start(audioT); audioT += b.duration;
+  };
+
+  // ---- main loop (timed to the real Байт frame rate, 50.08 Hz) ----
+  // canvas = the whole unblanked raster: 2 canvas px per 7 MHz pixel, 1 row per TV line
+  scr.width = m.W; scr.height = m.H; scr.style.aspectRatio = `${m.W} / ${m.H * 2}`;
+  const ctx = scr.getContext('2d');
+  const img = ctx.createImageData(m.W, m.H);
+  const fb8 = new Uint8ClampedArray(m.fb.buffer);
+  const frameMs = 1000 * m.frameT / 3500000;
+  let turbo = false, acc = 0, last = performance.now(), fpsCount = 0, fpsT = last, fps = 0;
+  // fast tape: read on every change, takes effect on the next emulated frame
+  let fastTape = $('cFastTape').checked, tapeSpeed = +$('selTapeSpeed').value;
+  const upd = () => { fastTape = $('cFastTape').checked; tapeSpeed = +$('selTapeSpeed').value; scr.focus(); };
+  $('cFastTape').addEventListener('input', upd); $('cFastTape').addEventListener('change', upd);
+  $('selTapeSpeed').addEventListener('change', () => { $('cFastTape').checked = true; upd(); });
+  $('cTurbo').onchange = () => { turbo = $('cTurbo').checked; };
+  function loop(now) {
+    acc += Math.min(now - last, 100); last = now;
+    if (!paused) {
+      if (m.auto) { // automatic TR-DOS start: run as fast as possible, silently, ignoring the keyboard
+        const t0 = performance.now(), au = m.audio; m.audio = null;
+        while (m.auto && performance.now() - t0 < 30) { m.runFrame(); fpsCount++; }
+        m.audio = au; acc = 0;
+        if (m.auto) $('status').textContent = `Загружаю TR-DOS с системного диска… ${Math.round(100 * m.auto.f / m.auto.end)}%`;
+      } else if (turbo) { const t0 = performance.now(); while (performance.now() - t0 < 14) { pumpKeys(); m.runFrame(); fpsCount++; } acc = 0; }
+      else while (acc >= frameMs) {
+        // optional fast loading: while the tape runs, emulate N frames per real frame (sound of the
+        // skipped frames is dropped, the machine itself still sees normal tape timing)
+        const n = fastTape && m.tape && m.tape.playing ? tapeSpeed : 1;
+        const au = m.audio;
+        for (let k = 0; k < n; k++) { if (k < n - 1) m.audio = null; pumpKeys(); m.runFrame(); m.audio = au; fpsCount++; }
+        acc -= frameMs;
+      }
+      img.data.set(fb8); ctx.putImageData(img, 0, 0);
+    } else acc = 0;
+    if (m.tape) $('tapeProg').value = m.tape.progress;
+    if (now - fpsT > 1000 && !m.auto) {
+      fps = fpsCount * 1000 / (now - fpsT); fpsCount = 0; fpsT = now;
+      const tapeSt = m.tape && m.tape.playing ? ` · лента ${fastTape ? '×' + tapeSpeed : '×1'}` : '';
+      $('status').textContent = `кадров/с: ${fps.toFixed(1)}${tapeSt} (норма ${m.info.hz}) · кадр ${m.info.frameT}T = ${m.info.frameLines}×${m.info.lineT}T · ` +
+        `конфиг #${m.config.toString(16).padStart(2, '0').toUpperCase()} · экран ${m.screenMode & 0x80 ? '512×192' : '256×192'} · PC #${m.cpu.pc.toString(16).toUpperCase()}`;
+    }
+    requestAnimationFrame(loop);
+  }
+  m.reset(false);
+  requestAnimationFrame(loop);
+  scr.focus();
+})();

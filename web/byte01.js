@@ -1,0 +1,704 @@
+// ПЭВМ «Байт-01» (БЭМЗ) — machine emulation
+// The raster, CPU clock gating, INT and the picture pipeline are a pixel-by-pixel model of the
+// «Байт» schematic driven by the two video PROMs (DD9/DD10 on Байт-01 = DD10/DD11 on «Байт»):
+//  line counter DD2-DD4: 0x000..0x0FF, preset 0x140..0x1FF -> 448 px (7 MHz) = 224 T
+//  frame counter DD5-DD7: +1 at the start of line blanking, load 0x128 -> 0x1F0 -> 312 lines
+//  frame = 69888 T (50.08 Hz); INT = 33 T on line 0xF8; see analyzeProms() and README.md
+(function (root) {
+'use strict';
+const Z80 = root.Z80;
+const { FDC, Disk } = root;
+
+const PALETTE = [
+  [0,0,0],[0,0,0xc0],[0xc0,0,0],[0xc0,0,0xc0],[0,0xc0,0],[0,0xc0,0xc0],[0xc0,0xc0,0],[0xc0,0xc0,0xc0],
+  [0,0,0],[0,0,0xff],[0xff,0,0],[0xff,0,0xff],[0,0xff,0],[0,0xff,0xff],[0xff,0xff,0],[0xff,0xff,0xff]];
+
+// Keyboard: rows = address lines A8..A15, bits D0..D4 + D5,D7 (extended Байт keys)
+const K = (row, bit) => [row, bit];
+const CS = K(0, 0), SS = K(7, 1);
+const KEYMAP = {
+  ShiftLeft: [CS], ShiftRight: [CS], ControlLeft: [SS], ControlRight: [SS],
+  KeyZ: [K(0,1)], KeyX: [K(0,2)], KeyC: [K(0,3)], KeyV: [K(0,4)], Period: [K(0,7)],          // Ю ПФ6
+  KeyA: [K(1,0)], KeyS: [K(1,1)], KeyD: [K(1,2)], KeyF: [K(1,3)], KeyG: [K(1,4)],
+  Minus: [K(1,5)], Quote: [K(1,7)],                                                         // ЛАТ, Э ПФ4
+  KeyQ: [K(2,0)], KeyW: [K(2,1)], KeyE: [K(2,2)], KeyR: [K(2,3)], KeyT: [K(2,4)],
+  Digit1: [K(3,0)], Digit2: [K(3,1)], Digit3: [K(3,2)], Digit4: [K(3,3)], Digit5: [K(3,4)],
+  Digit0: [K(4,0)], Digit9: [K(4,1)], Digit8: [K(4,2)], Digit7: [K(4,3)], Digit6: [K(4,4)],
+  Backslash: [K(4,5)], BracketRight: [K(4,7)],                                              // РУС, Ъ ПФ2
+  KeyP: [K(5,0)], KeyO: [K(5,1)], KeyI: [K(5,2)], KeyU: [K(5,3)], KeyY: [K(5,4)],
+  Equal: [K(5,5)], BracketLeft: [K(5,7)],                                                   // ЛАТ/РУС, Х ПФ1
+  Enter: [K(6,0)], KeyL: [K(6,1)], KeyK: [K(6,2)], KeyJ: [K(6,3)], KeyH: [K(6,4)], Semicolon: [K(6,7)], // Ж ПФ3
+  Space: [K(7,0)], KeyM: [K(7,2)], KeyN: [K(7,3)], KeyB: [K(7,4)], Comma: [K(7,7)],         // Б ПФ5
+  // composite keys
+  Backspace: [CS, K(4,0)], ArrowLeft: [CS, K(3,4)], ArrowDown: [CS, K(4,4)], ArrowUp: [CS, K(4,3)],
+  ArrowRight: [CS, K(4,2)], Escape: [CS, K(7,0)], CapsLock: [CS, K(3,1)], Tab: [CS, SS],
+  Insert: [CS, K(3,0)], Home: [CS, K(3,2)], End: [CS, K(3,3)], Backquote: [CS, K(4,1)],
+  AltLeft: [SS, K(0,1)], AltRight: [SS, K(5,0)],
+};
+
+class PIT { // КР580ВИ53 as sound generator, clock 2 MHz
+  constructor() { this.reset(); }
+  reset() {
+    this.ch = [0, 1, 2].map(() => ({ mode: 3, rw: 3, div: 5602, lsb: null, flip: false, phase: 0, out: 1 }));
+  }
+  writeCtl(v) {
+    const n = v >> 6; if (n === 3) return;
+    const c = this.ch[n]; const rw = (v >> 4) & 3;
+    if (rw === 0) return; // latch
+    c.rw = rw; c.mode = (v >> 1) & 7; if (c.mode > 5) c.mode -= 4; c.flip = false; c.armed = false; c.out = 1;
+  }
+  writeCh(n, v) {
+    const c = this.ch[n];
+    if (c.rw === 1) c.div = (c.div & 0xff00) | v;
+    else if (c.rw === 2) c.div = (c.div & 0xff) | (v << 8);
+    else { if (!c.flip) { c.lsb = v; c.flip = true; return; } c.div = c.lsb | (v << 8); c.flip = false; }
+    c.armed = true;
+  }
+  level(n, dt) { // advance by dt microseconds*2 (2MHz ticks) and return output 0/1
+    const c = this.ch[n];
+    const d = c.div || 65536;
+    if (!c.armed || (c.mode !== 3 && c.mode !== 2) || d < 2) return c.mode === 0 && c.armed ? 1 : 1;
+    c.phase = (c.phase + dt) % d;
+    if (c.mode === 3) return c.phase < d / 2 ? 1 : 0;
+    return c.phase < 1 ? 0 : 1;
+  }
+}
+
+// AY-3-8912 (128K model). Registers are written in time order during mixing (see mixAudio).
+const AY_VOL = [0, 0.0137, 0.0205, 0.0291, 0.0423, 0.0618, 0.0847, 0.1369, 0.1691, 0.2647, 0.3527, 0.4499, 0.5704, 0.6873, 0.8482, 1];
+const AY_MASK = [0xff, 0x0f, 0xff, 0x0f, 0xff, 0x0f, 0x1f, 0xff, 0x1f, 0x1f, 0x1f, 0xff, 0xff, 0x0f, 0xff, 0xff];
+class AY {
+  constructor(clock) { this.clock = clock; this.reset(); }
+  reset() {
+    this.r = new Uint8Array(16); this.sel = 0;
+    this.tc = [0, 0, 0]; this.to = [0, 0, 0]; this.nc = 0; this.lfsr = 1; this.no = 0;
+    this.ec = 0; this.ep = 0; this.ehold = false; this.eatt = 0; this.half = 0; this.frac = 0;
+  }
+  write(reg, v) {
+    reg &= 15; this.r[reg] = v & AY_MASK[reg];
+    if (reg === 13) { this.ep = 0; this.ec = 0; this.ehold = false; this.eatt = (v & 4) ? 15 : 0; }
+  }
+  envVal() { return this.ehold ? this.eheld : (this.eatt ? this.ep : 15 - this.ep); }
+  envStep() {
+    if (this.ehold) return;
+    if (++this.ep < 16) return;
+    const sh = this.r[13];
+    if (!(sh & 8)) { this.ehold = true; this.eheld = 0; return; }
+    if (sh & 1) { this.ehold = true; this.eheld = ((sh >> 2) ^ (sh >> 1)) & 1 ? 15 : 0; return; }
+    if (sh & 2) this.eatt ^= 15;
+    this.ep = 0;
+  }
+  // one output sample: run the generators at clock/8 for the sample's duration, average the level
+  sample(rate) {
+    const r = this.r;
+    this.frac += this.clock / 8 / rate;
+    let n = Math.floor(this.frac); this.frac -= n;
+    let acc = 0;
+    const cnt = n || 1;
+    for (let k = 0; k < cnt; k++) {
+      if (n) {
+        for (let c = 0; c < 3; c++) {
+          const per = (r[c * 2] | (r[c * 2 + 1] << 8)) || 1;
+          if (++this.tc[c] >= per) { this.tc[c] = 0; this.to[c] ^= 1; }
+        }
+        this.half ^= 1;
+        if (!this.half) { // clock/16
+          if (++this.nc >= ((r[6] & 31) || 1)) {
+            this.nc = 0;
+            const bit = (this.lfsr ^ (this.lfsr >> 3)) & 1;
+            this.lfsr = (this.lfsr >> 1) | (bit << 16); this.no = this.lfsr & 1;
+          }
+          if (++this.ec >= ((r[11] | (r[12] << 8)) || 1)) { this.ec = 0; this.envStep(); }
+        }
+      }
+      const mix = r[7];
+      for (let c = 0; c < 3; c++) {
+        const on = ((this.to[c] | (mix >> c)) & (this.no | (mix >> (c + 3))) & 1);
+        if (on) acc += AY_VOL[(r[8 + c] & 16) ? this.envVal() : (r[8 + c] & 15)];
+      }
+    }
+    return acc / cnt;
+  }
+}
+
+class Byte01 {
+  constructor(opts) {
+    this.rom = opts.rom;           // 16K
+    this.rom01 = opts.rom;
+    this.model = 'byte01';         // 'byte01' | 'byte'
+    this.compat = false;           // кнопка «Совмест.» («Байт»)
+    this.gate1f = false;           // DD29.2: set by reading port #1F, cleared by reset
+    this.p7ffd = 0;                // «Байт» 128К: memory port #7FFD
+    this.dosActive = false;        // «Байт» 128К: shadow TR-DOS ROM paged in (Beta Disk)
+    this.ay = new AY(1750000);     // live registers (for reading back)
+    this.aySynth = new AY(1750000); // sound generation, fed in time order from beepLog
+    const dd10 = opts.lineProm, dd11 = opts.frameProm;
+    this.ram = new Uint8Array(8 * 16384);
+    this.pages = [];
+    for (let i = 0; i < 8; i++) this.pages.push(this.ram.subarray(i * 16384, (i + 1) * 16384));
+    this.vram = this.pages[1];     // the RAM page the video controller reads
+    this.cpu = new Z80(this);
+    this.fdc = new FDC(this);
+    this.pit = new PIT();
+    this.kbd = new Uint8Array(8).fill(0xff);
+    this.kempston = 0;
+    this.kvu = true;               // КВУ + адаптер подключены
+    this.soundOn = true;
+    this.analyzeProms(dd10, dd11);
+    this.fb = new Uint32Array(this.W * this.H);
+    this.frames = 0;
+    this.frameBase = 0;            // total T at frame start
+    this.tape = null;
+    this.audio = null;
+    this.reset();
+  }
+
+  // ---- video controller: built from the PROMs exactly as wired on the schematic ----
+  analyzeProms(line, frame) {
+    this.lineProm = line; this.frameProm = frame;
+    // Line counter DD2 (14 MHz, /2 -> 7 MHz pixel), DD3/DD4 (74169, sync load 0x14 when the
+    // registered DD10 D1 «предустановка» is low and DD2 wraps). One address = one 7 MHz pixel.
+    const hseq = []; {
+      let a = 0, prev = 0x1ff;
+      do {
+        hseq.push(a);
+        const pe = !(line[prev] & 2);              // DD22 Q2 = D1 of the previous pixel
+        let n = (a + 1) & 0x1ff;
+        if ((a & 15) === 15 && pe) n = 0x140;       // DD3 <- 8 (Q3=1), DD4 <- 2 (Q1=1)
+        prev = a; a = n;
+      } while (a !== 0 && hseq.length < 1024);
+    }
+    const HP = hseq.length;                         // 448 px = 224 T
+    this.HP = HP; this.lineT = HP >> 1;
+    const hidx = new Int16Array(512).fill(-1); hseq.forEach((a, i) => { hidx[a] = i; });
+    const reg = (bit, i) => (line[hseq[(i + HP - 1) % HP]] >> bit) & 1; // DD22/DD23: previous pixel
+    // frame counter DD5..DD7 is clocked by «142» rising = registered D7 falling (start of line blank)
+    let hInc = 0; for (let i = 0; i < HP; i++) if (!reg(7, i) && reg(7, i - 1 + (i ? 0 : HP))) { hInc = i; break; }
+    // async load by DD22 Q5 (registered DD11 D1 low): DD5 <- 0, DD6 <- 1111, DD7 keeps bit 8
+    const vseq = []; {
+      let c = 0;
+      do {
+        vseq.push(c);
+        c = (c + 1) & 0x1ff;
+        if (!(frame[c] & 2)) c = (c & 0x100) | 0xf0;
+      } while (c !== 0 && vseq.length < 1024);
+    }
+    // INT: DD80.2 clocked low by ССИ (registered D0) rising, set by «142» low (registered D7 = 1);
+    // gated through DD14.3 by «75» = DD11 D7 (low on the INT line only)
+    let iStart = 0; for (let i = 0; i < HP; i++) if (reg(0, i) && !reg(0, (i + HP - 1) % HP)) { iStart = i; break; }
+    let iEnd = iStart; while (!reg(7, iEnd % HP)) iEnd++; iEnd %= HP;
+    const intCnt = vseq.find(c => !(frame[c] & 0x80));
+    // TV line n = counter value constant from pixel hInc of one row to hInc-1 of the next.
+    // Frame origin (T = 0) = the T-state at which /INT falls.
+    const n0 = vseq.indexOf(intCnt);
+    const NL = vseq.length;                         // 312
+    this.vcnt = Int16Array.from({ length: NL }, (_, n) => vseq[(n0 + n) % NL]);
+    this.NL = NL;
+    this.FP = NL * HP;                              // pixels per frame
+    this.frameT = this.FP >> 1;                     // 69888
+    this.jAddr = Int16Array.from({ length: HP }, (_, j) => hseq[(hInc + j) % HP]);
+    this.Q0 = (iStart - hInc + HP) % HP;            // pixel of T=0 inside TV line 0
+    this.intLen = ((iEnd - iStart + HP) % HP) >> 1; // 33
+    // contention: CLK = DD2 Q1 (= address bit 0, high on odd pixels). While CLK is high and
+    // /MREQ inactive, A15..14 = 01 and «23» (registered DD10 D5, pulled low by DD9 on lines where
+    // DD11 D4 = 1) is high, DD26.2/DD26.3 hold CLK high. The T-state ends one pixel after the
+    // first even-address pixel at which «23» is low.
+    const FP = this.FP, blk = new Uint8Array(FP);
+    for (let q = 0; q < FP; q++) {
+      const pq = (q + FP - 1) % FP, n = (pq / HP) | 0, a = this.jAddr[pq % HP];
+      blk[q] = (line[a] & 0x20) && !(frame[this.vcnt[n]] & 0x10) ? 1 : 0;
+    }
+    const FT = this.frameT, cd = new Uint8Array(FT);
+    for (let T = 0; T < FT; T++) {
+      const p = this.Q0 + 2 * T;
+      let e = p + 1, k = 0;
+      while (blk[e % FP] && k < 64) { e += 2; k++; }
+      cd[T] = (e - p - 1) >> 1;
+    }
+    this.cdel = cd;
+    // per-pixel events of the video data path
+    const ev = new Uint8Array(HP);
+    for (let j = 0; j < HP; j++) {
+      const a = this.jAddr[j], pa = this.jAddr[(j + HP - 1) % HP], ppa = this.jAddr[(j + HP - 2) % HP];
+      const d6 = (line[pa] >> 6) & 1, d6p = (line[ppa] >> 6) & 1;          // DD23 Q0 «24»
+      if ((a & 7) === 0) ev[j] |= 1;                // DD26.1 rises: DD30 <- DD27, DD31 <- DD28, DD29.1 clocks
+      if (d6 && !d6p && a < 0x100) ev[j] |= 2;      // DD27 attribute latch (C = «24» rising)
+      if (!d6 && d6p && a < 0x100) ev[j] |= 4;      // DD28 pixel latch (C = /«24» rising)
+      if (pa & 0x100) ev[j] |= 8;                   // «174» = registered A8 (D input of DD29.1)
+      if ((line[pa] >> 7) & 1) ev[j] |= 16;         // DD23 Q3: not line-blanked
+    }
+    this.jEv = ev;
+    // visible raster: lines with DD11 D6 = 1, pixels with registered D7 = 1
+    const vis = []; for (let j = 0; j < HP; j++) if (ev[j] & 16) vis.push(j);
+    this.xOf = new Int16Array(HP).fill(-1);
+    this.xStart = vis[0]; vis.forEach((j, k) => { this.xOf[j] = k; });
+    this.W = vis.length * 2;
+    this.rowOf = new Int16Array(NL).fill(-1);
+    let firstVis = 0; for (let n = 0; n < NL; n++) if ((frame[this.vcnt[n]] & 0x40) && !(frame[this.vcnt[(n + NL - 1) % NL]] & 0x40)) { firstVis = n; break; }
+    let rows = 0; for (let k = 0; k < NL; k++) { const n = (firstVis + k) % NL; if (frame[this.vcnt[n]] & 0x40) this.rowOf[n] = rows++; }
+    this.H = rows;
+    const dispLines = vseq.filter(c => frame[c] & 0x20).length;
+    this.info = { lineT: this.lineT, frameLines: NL, frameT: FT, intLine: intCnt, intLen: this.intLen,
+      dispLines, hz: (3500000 / FT).toFixed(2), W: this.W, H: this.H };
+  }
+
+  // contention delay for a T-state starting at t whose address is a (called by the Z80 core)
+  wait(t, a) {
+    if ((a & 0xc000) !== 0x4000) return 0;
+    const FT = this.frameT;
+    return this.cdel[t >= FT ? (t - FT) % FT : t < 0 ? 0 : t];
+  }
+
+  // render pixels up to the one that coincides with T-state t of the current frame
+  renderTo(t) {
+    let qEnd = this.Q0 + 2 * Math.min(t, this.frameT);
+    let q = this.rq;
+    if (q >= qEnd) return;
+    const HP = this.HP, fb = this.fb, W = this.W, frame = this.frameProm, pal = this.pal;
+    const ev = this.jEv, jAddr = this.jAddr, xOf = this.xOf;
+    const scr = this.vram;
+    const flash = (this.frames >> 4) & 1;          // DD8 Q1
+    const m512 = this.screenMode & 0x80;
+    let n = (q / HP) | 0, j = q - n * HP;
+    let cnt = this.vcnt[n % this.NL], fv = frame[cnt], row = this.rowOf[n % this.NL];
+    while (q < qEnd) {
+      const e = ev[j];
+      if (e & 1) {                                 // 8-pixel boundary
+        this.sr = this.pixLatch; this.sr2 = this.pixLatch2; this.attr = this.attrLatch;
+        this.win = (e & 8) ? 0 : 1;                // DD29.1 /Q
+        this.bit = 7;
+      }
+      if (e & 6) {
+        const y = cnt & 0xff, col = jAddr[j] >> 3;
+        if (e & 2) this.attrLatch = scr[0x1800 + ((y >> 3) << 5) + col];
+        if (e & 4) {
+          const off = ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col;
+          this.pixLatch = scr[off]; this.pixLatch2 = scr[0x2000 + off];
+        }
+      }
+      if (row >= 0) {
+        const x = xOf[j];
+        if (x >= 0) {
+          const o = row * W + x * 2;
+          const b = this.bit;
+          if (this.win && (fv & 0x20)) {           // 117: picture -> mux inputs 2/3 (ink/paper)
+            if (m512) {
+              const a = this.screenMode & 0x7f, br = (a & 0x40) >> 3;
+              const ci = pal[(a & 7) | br], cp = pal[((a >> 3) & 7) | br];
+              // 14 MHz pixels: first half of the cell = byte of bank #4000, second = bank #6000
+              const k = 7 - b, src = k < 4 ? this.sr : this.sr2, sh = 7 - 2 * (k & 3);
+              fb[o] = (src >> sh) & 1 ? ci : cp; fb[o + 1] = (src >> (sh - 1)) & 1 ? ci : cp;
+            } else {
+              const at = this.attr, br = (at & 0x40) >> 3;
+              let px = (this.sr >> b) & 1;
+              if ((at & 0x80) && flash) px ^= 1;
+              const c = pal[px ? (at & 7) | br : ((at >> 3) & 7) | br];
+              fb[o] = c; fb[o + 1] = c;
+            }
+          } else {                                 // DD21.2: border (DD11 D6 & registered D7) or black
+            const c = (fv & 0x40) && (e & 16) ? pal[this.border] : pal[0];
+            fb[o] = c; fb[o + 1] = c;
+          }
+        }
+      }
+      this.bit = (this.bit - 1) & 7;
+      q++; j++;
+      if (j === HP) { j = 0; n++; cnt = this.vcnt[n % this.NL]; fv = frame[cnt]; row = this.rowOf[n % this.NL]; }
+    }
+    this.rq = q;
+  }
+
+  reset(toBasic) {
+    this.config = 0; this.p7ffd = 0; this.dosActive = false; this.gate1f = false;
+    if (this.model === 'byte128' && toBasic) this.p7ffd = 0x10; // straight into 48 BASIC (ROM 1)
+    this.mapMem();
+    this.ay.reset(); this.aySynth.reset();
+    this.border = 0; this.beeper = 0; this.screenMode = 0;
+    this.beepLog = [];
+    this.cpu.reset();
+    this.fdc.reset();
+    this.pit.reset();
+    this.trdosActive = false;
+    this.holdKeysFrames = toBasic && this.model === 'byte01' ? 40 : 0; // hold «ЫВА» to get BASIC
+    this.t = 0;
+    this.rq = this.Q0; this.sr = this.sr2 = this.pixLatch = this.pixLatch2 = 0;
+    this.attr = this.attrLatch = 0; this.win = 0; this.bit = 7;
+  }
+  // Automatic TR-DOS start for a TRD/SCL disk: the machine boots from the system disk (no TR-DOS
+  // ROM on Байт-01), picks «2» (TR-DOS + Байт BASIC) in the menu, then the user's disk goes to A:
+  // and RANDOMIZE USR 15616 is typed. The emulator is deterministic, so the frame numbers below
+  // (measured) always hit the same machine state.
+  bootTrdos(sysDisk, userDisk, done) {
+    this.fdc.drives[0] = sysDisk;
+    this.reset(false);
+    this.releaseAll();
+    const ev = [[400, 'Digit2'], [520, 'Space'], [900, 'KeyT'], [915, 'Tab'], [930, 'KeyL'],
+      [945, 'Digit1'], [953, 'Digit5'], [961, 'Digit6'], [969, 'Digit1'], [977, 'Digit6'], [985, 'Enter']];
+    this.auto = { f: 0, ev, userDisk, done, end: 1040 };
+  }
+  autoStep() {
+    const a = this.auto, f = a.f++;
+    if (f === 880) this.fdc.drives[0] = a.userDisk;
+    for (const [fr, k] of a.ev) {
+      const ks = k.split('+');
+      if (fr === f) ks.forEach(c => this.keyDown(c));
+      if (fr + 4 === f) ks.forEach(c => this.keyUp(c));
+    }
+    if (f >= a.end) { this.auto = null; if (a.done) a.done(); }
+  }
+  // «Байт» (1989–96): 48K, no adapter/КВУ, ROM DD72+DD73, compatibility ROMs DD66/DD71.
+  // «Байт-01»: 128K adapter with config #F0, 512×192, КВУ. Video PROMs are the same files.
+  // «Байт» 128К: «Байт» with a 128K expansion: port #7FFD, Spectrum 128 ROM (ROM 0 = 128 editor,
+  // ROM 1 = 48 BASIC), Beta Disk with shadow TR-DOS 5.04T ROM and ВГ93 at #1F/#3F/#5F/#7F/#FF, AY-3-8912.
+  // Video and contention stay those of «Байт» (PROMs DD10/DD11, contended window #4000-#7FFF).
+  setModel(model, roms) {
+    this.model = model;
+    if (model === 'byte') { this.rom = roms.rom; this.dd66 = roms.dd66; this.dd71 = roms.dd71; this.kvu = false; }
+    else if (model === 'byte128') { this.rom0 = roms.rom0; this.rom1 = roms.rom1; this.dosRom = roms.dos; this.kvu = false; }
+    else { this.rom = this.rom01; this.kvu = true; }
+    this.compat = false; this.screenMode = 0;
+    this.reset(false);
+  }
+  // reset with the TR-DOS ROM paged in (as the «reset to TR-DOS» of Beta Disk machines)
+  resetTrdos() {
+    this.reset(false);
+    this.p7ffd = 0x10; this.dosActive = true; this.mapMem();
+  }
+  nmiButton() { if (!(this.config & 0x20)) this.cpu.nmi(); }
+
+  mapMem() {
+    if (this.model === 'byte128') {
+      const p = this.p7ffd;
+      this.slots = [null, this.pages[5], this.pages[2], this.pages[p & 7]];
+      this.vram = this.pages[(p & 8) ? 7 : 5];
+      this.romWP = true;
+      return;
+    }
+    this.vram = this.pages[1];
+    const c = this.config;
+    let s0 = null, s1 = this.pages[1], s2 = this.pages[4], s3 = this.pages[5];
+    if (c & 1) s0 = this.pages[0];
+    if (c & 2) s1 = this.pages[3];
+    if (c & 0x10) { s2 = this.pages[6]; s3 = this.pages[7]; }
+    if (c & 0x40) s0 = this.pages[6];
+    if (c & 8) { s0 = this.pages[4]; s1 = this.pages[5]; s2 = this.pages[6]; s3 = this.pages[7]; }
+    // bit 7 «УПР TRDOS»: Beta-Disk-like paging — TR-DOS (loaded from the system disk into page 7)
+    // replaces 0000-3FFF while the CPU executes it (entered via #3Dxx, left on a fetch from #4000+)
+    if ((c & 0x80) && this.trdosActive) s0 = this.pages[7];
+    this.slots = [s0, s1, s2, s3];
+    this.romWP = !!(c & 4);
+  }
+
+  trdosCheck(pc) {
+    if (!this.trdosActive) { if ((pc & 0xff00) === 0x3d00) { this.trdosActive = true; this.mapMem(); } }
+    else if (pc >= 0x4000) { this.trdosActive = false; this.mapMem(); }
+  }
+
+  totalT() { return this.frameBase + this.cpu.tstates; }
+
+  read(a) {
+    const s = this.slots[a >> 14];
+    if (s) return s[a & 0x3fff];
+    if (this.model === 'byte128') return (this.dosActive ? this.dosRom : (this.p7ffd & 0x10) ? this.rom1 : this.rom0)[a];
+    // «Байт», compatibility mode: DD66 (РТ5) maps every 128-byte block of the ROM, with the
+    // «Совмест.» button on its A8 (pressed = 0), either to the main ROM or to a block of DD71 (РТ7, 2K)
+    if (this.gate1f) {
+      const d66 = this.dd66[((a >> 7) & 0xff) | (this.compat ? 0 : 0x100)];
+      if (!(d66 & 0x10)) return this.dd71[((d66 & 15) << 7) | (a & 0x7f)];
+    }
+    return this.rom[a];
+  }
+  write(a, v) {
+    const sl = a >> 14;
+    const s = this.slots[sl];
+    if (!s) return;               // ROM
+    if (sl === 0 && this.romWP) return;
+    if (s === this.vram && (a & 0x3fff) < 0x1b00) this.renderTo(this.cpu.tstates);
+    s[a & 0x3fff] = v;
+  }
+
+  in(port) {
+    const p = port & 0xff;
+    if (this.model === 'byte128') {
+      if (this.dosActive && (p & 0x83) === 0x03) return this.fdc.read((p >> 5) & 3); // ВГ93 #1F/#3F/#5F/#7F
+      if (this.dosActive && (p & 0x83) === 0x83) return this.fdc.readBeta();           // #FF
+    }
+    if (this.kvu) {
+      if ((p & 0x9f) === 0x08) return this.fdc.read((p >> 5) & 3);
+      if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return 0xff; // ВВ55/ВИ53/ВВ51 of the interface block
+    }
+    if ((port & 0xc002) === 0xc000) return this.ay.r[this.ay.sel];                      // AY #FFFD
+    if ((p & 0x75) === 0x15) { // #1F
+      if (this.model === 'byte') { this.gate1f = true; return 0xff; }
+      return this.kempston;
+    }
+    if (!(p & 1)) return this.readKbd(port >> 8);
+    return 0xff;
+  }
+  readKbd(hi) {
+    let v = 0xff;
+    for (let r = 0; r < 8; r++) if (!(hi & (1 << r))) v &= this.kbd[r];
+    if (this.holdKeysFrames > 0 && !(hi & 2)) v &= ~0x0e; // Ы В А
+    v &= ~0x40;
+    if (this.tape && this.tape.ear(this.totalT(), this.cpu.pc)) v |= 0x40;
+    return v;
+  }
+  out(port, v) {
+    const p = port & 0xff;
+    if (this.model === 'byte128') {
+      if (this.dosActive && (p & 0x83) === 0x03) { this.fdc.write((p >> 5) & 3, v); return; }
+      if (this.dosActive && (p & 0x83) === 0x83) { this.fdc.writeBeta(v); return; }
+      if ((port & 0x8002) === 0) { // #7FFD
+        if (!(this.p7ffd & 0x20)) {
+          if ((v ^ this.p7ffd) & 8) this.renderTo(this.cpu.tstates);
+          this.p7ffd = v; this.mapMem();
+        }
+        return;
+      }
+    }
+    if (this.kvu) {
+      if (p === 0xf0) { this.config = v; this.mapMem(); return; }
+      if ((p & 0x9f) === 0x08) { this.fdc.write((p >> 5) & 3, v); return; }
+      if ((p & 0x9f) === 0x09) { this.fdc.writeSys(v); return; }
+      if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return;
+    }
+    if ((p & 0x35) === 0x05 && this.model === 'byte01') { this.renderTo(this.cpu.tstates); this.screenMode = v; return; }
+    if ((port & 0xc002) === 0xc000) { this.ay.sel = v & 15; return; }                   // AY #FFFD
+    if ((port & 0xc002) === 0x8000) {                                                      // AY #BFFD
+      this.ay.write(this.ay.sel, v); this.beepLog.push([this.cpu.tstates, 'ay', this.ay.sel, v]); return;
+    }
+    if ((p & 0x15) === 0x04) { // КР580ВИ53 #8E/#AE/#CE/#EE
+      const n = (p >> 5) & 3;
+      this.beepLog.push([this.cpu.tstates, 'pit', n, v]);
+      return;
+    }
+    if (!(p & 1)) {
+      const b = v & 7;
+      if (b !== this.border) { this.renderTo(this.cpu.tstates); this.border = b; }
+      const s = (v >> 4) & 1;
+      if (s !== this.beeper) { this.beeper = s; this.beepLog.push([this.cpu.tstates, 'b', s]); }
+    }
+  }
+
+  keyDown(code) { const k = KEYMAP[code]; if (!k) return false; for (const [r, b] of k) this.kbd[r] &= ~(1 << b); return true; }
+  keyUp(code) { const k = KEYMAP[code]; if (!k) return false; for (const [r, b] of k) this.kbd[r] |= (1 << b); return true; }
+  releaseAll() { this.kbd.fill(0xff); }
+
+  runFrame() {
+    if (this.auto) this.autoStep();
+    const cpu = this.cpu, FT = this.frameT, IL = this.intLen;
+    this.beepLog = [];
+    this.beepStart = this.beeper;
+    this.pitStart = this.pit.ch.map(c => Object.assign({}, c));
+    while (cpu.tstates < FT) {
+      // /INT is sampled at the start of the last T-state of an instruction
+      const ts = cpu.tstates - 1;
+      if (ts >= 0 && ts < IL && cpu.iff1 && !cpu.eiDelay) cpu.irq();
+      if (this.config & 0x80) this.trdosCheck(cpu.pc);
+      else if (this.model === 'byte128') { // Beta Disk: DOS ROM on an M1 at #3Dxx with ROM 1, off at #4000+
+        const pc = cpu.pc;
+        if (!this.dosActive) { if ((pc & 0xff00) === 0x3d00 && (this.p7ffd & 0x10)) this.dosActive = true; }
+        else if (pc >= 0x4000) this.dosActive = false;
+      }
+      cpu.step();
+    }
+    this.renderTo(FT);
+    this.rq -= this.FP;
+    cpu.tstates -= FT;
+    this.frameBase += FT;
+    this.frames++;
+    if (this.holdKeysFrames > 0) this.holdKeysFrames--;
+    this.fdc.tick();
+    if (this.audio) this.audio(this.mixAudio());
+    else for (const e of this.beepLog) if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
+    if (this.tape && this.tape.playing) this.tape.levelAt(this.frameBase);
+  }
+
+  // ---- audio: beeper + 3 channels of КР580ВИ53 ----
+  mixAudio() {
+    const rate = this.sampleRate || 44100;
+    const FT = this.frameT;
+    const n = Math.round(rate * FT / 3500000 + (this.audioFrac || 0));
+    this.audioFrac = (rate * FT / 3500000 + (this.audioFrac || 0)) - n;
+    const out = new Float32Array(n);
+    const log = this.beepLog;
+    let li = 0, beep = this.beepStart;
+    const pit = this.pit;
+    // replay PIT writes in time order (state is rebuilt from frame start)
+    pit.ch.forEach((c, i) => Object.assign(c, this.pitStart[i]));
+    const tickPerSample = 2000000 / rate;
+    // tape signal is heard through the speaker while it plays (as the EAR input on the Spectrum)
+    const tapeOn = this.tape && this.tapeSound !== false && this.tape.playing, tape0 = this.frameBase - FT;
+    for (let i = 0; i < n; i++) {
+      const T = i * FT / n;
+      while (li < log.length && log[li][0] <= T) {
+        const e = log[li++];
+        if (e[1] === 'b') beep = e[2];
+        else if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
+        else if (e[2] === 3) pit.writeCtl(e[3]); else pit.writeCh(e[2], e[3]);
+      }
+      let v = beep ? 0.35 : 0;
+      for (let ch = 0; ch < 3; ch++) v += pit.level(ch, tickPerSample) * 0.15;
+      v += this.aySynth.sample(rate) * 0.25;
+      if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
+      out[i] = this.soundOn ? v : 0;
+    }
+    // remaining PIT writes
+    while (li < log.length) { const e = log[li++]; if (e[1] === 'ay') this.aySynth.write(e[2], e[3]); else if (e[1] === 'pit') { if (e[2] === 3) pit.writeCtl(e[3]); else pit.writeCh(e[2], e[3]); } }
+    return out;
+  }
+
+  setPalette(fmtRGBA) { // little-endian ABGR for ImageData
+    this.pal = PALETTE.map(([r, g, b]) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0);
+  }
+
+  // ---- snapshots ----
+  loadSNA(d) {
+    this.reset(); this.config = 0; this.mapMem();
+    const c = this.cpu;
+    c.i = d[0]; c.l_ = d[1]; c.h_ = d[2]; c.e_ = d[3]; c.d_ = d[4]; c.c_ = d[5]; c.b_ = d[6]; c.f_ = d[7]; c.a_ = d[8];
+    c.l = d[9]; c.h = d[10]; c.e = d[11]; c.d = d[12]; c.c = d[13]; c.b = d[14];
+    c.iy = d[15] | (d[16] << 8); c.ix = d[17] | (d[18] << 8);
+    c.iff1 = c.iff2 = (d[19] & 4) ? 1 : 0; c.r = d[20]; c.f = d[21]; c.a = d[22];
+    c.sp = d[23] | (d[24] << 8); c.im = d[25] & 3; this.border = d[26] & 7;
+    for (let i = 0; i < 49152; i++) this.slots[1 + (i >> 14)][i & 0x3fff] = d[27 + i];
+    c.pc = this.read(c.sp) | (this.read(c.sp + 1) << 8); c.sp = (c.sp + 2) & 0xffff;
+  }
+  loadZ80(d) {
+    this.reset(); this.config = 0; this.mapMem();
+    const c = this.cpu;
+    c.a = d[0]; c.f = d[1]; c.c = d[2]; c.b = d[3]; c.l = d[4]; c.h = d[5];
+    let pc = d[6] | (d[7] << 8); c.sp = d[8] | (d[9] << 8); c.i = d[10];
+    let b12 = d[12]; if (b12 === 255) b12 = 1;
+    c.r = (d[11] & 0x7f) | ((b12 & 1) << 7); this.border = (b12 >> 1) & 7;
+    c.e = d[13]; c.d = d[14]; c.c_ = d[15]; c.b_ = d[16]; c.e_ = d[17]; c.d_ = d[18]; c.l_ = d[19]; c.h_ = d[20];
+    c.a_ = d[21]; c.f_ = d[22]; c.iy = d[23] | (d[24] << 8); c.ix = d[25] | (d[26] << 8);
+    c.iff1 = d[27] ? 1 : 0; c.iff2 = d[28] ? 1 : 0; c.im = d[29] & 3;
+    const unpack = (src, s, e, len) => {
+      const o = new Uint8Array(len); let j = 0, i = s;
+      while (i < e && j < len) {
+        if (src[i] === 0xed && src[i + 1] === 0xed) { const n = src[i + 2], v = src[i + 3]; for (let k = 0; k < n && j < len; k++) o[j++] = v; i += 4; }
+        else o[j++] = src[i++];
+      }
+      return o;
+    };
+    const put = (addr, data) => { for (let i = 0; i < data.length; i++) this.slots[(addr + i) >> 14][(addr + i) & 0x3fff] = data[i]; };
+    if (pc !== 0) {
+      const mem = (b12 & 0x20) ? unpack(d, 30, d.length, 49152) : d.subarray(30, 30 + 49152);
+      put(0x4000, mem);
+    } else {
+      const hl = d[30] | (d[31] << 8);
+      pc = d[32] | (d[33] << 8);
+      let i = 32 + hl;
+      const pageAddr = { 8: 0x4000, 4: 0x8000, 5: 0xc000 };
+      while (i + 3 <= d.length) {
+        const len = d[i] | (d[i + 1] << 8), pg = d[i + 2]; i += 3;
+        const raw = len === 0xffff;
+        const data = raw ? d.subarray(i, i + 16384) : unpack(d, i, i + len, 16384);
+        i += raw ? 16384 : len;
+        if (pageAddr[pg] !== undefined) put(pageAddr[pg], data);
+      }
+    }
+    c.pc = pc;
+  }
+}
+
+// ---- TAP player: generates EAR signal from .tap blocks ----
+class Tape {
+  constructor(data, name) {
+    this.name = name; this.blocks = [];
+    let i = 0;
+    while (i + 2 <= data.length) {
+      const len = data[i] | (data[i + 1] << 8); i += 2;
+      this.blocks.push(data.subarray(i, i + len)); i += len;
+    }
+    this.build();
+    this.playing = false; this.pos = 0; this.startT = 0; this.autoStart = true;
+  }
+  build() { // pulse list as cumulative edge times
+    const edges = []; let t = 0;
+    const pulse = (len) => { t += len; edges.push(t); };
+    for (const b of this.blocks) {
+      const pilot = b[0] < 128 ? 8063 : 3223;
+      for (let i = 0; i < pilot; i++) pulse(2168);
+      pulse(667); pulse(735);
+      for (const byte of b) for (let bit = 7; bit >= 0; bit--) { const l = (byte >> bit) & 1 ? 1710 : 855; pulse(l); pulse(l); }
+      t += 3500000; edges.push(t); // pause ~1s
+      this.blockEnds = (this.blockEnds || []).concat([edges.length]);
+    }
+    this.edges = Float64Array.from(edges);
+    this.length = t;
+  }
+  // WAV recording of a cassette: PCM 8/16/24/32-bit or float, any rate, mono/stereo.
+  // The signal is turned into edges with a Schmitt trigger around a slowly moving centre line.
+  static fromWav(data, name) {
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const tag = (o) => String.fromCharCode(data[o], data[o + 1], data[o + 2], data[o + 3]);
+    if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('не WAV-файл');
+    let fmt = null, off = 12, pcm = null;
+    while (off + 8 <= data.length) {
+      const id = tag(off), len = dv.getUint32(off + 4, true), body = off + 8;
+      if (id === 'fmt ') fmt = { code: dv.getUint16(body, true), ch: dv.getUint16(body + 2, true), rate: dv.getUint32(body + 4, true), bits: dv.getUint16(body + 14, true) };
+      else if (id === 'data') pcm = [body, Math.min(len, data.length - body)];
+      off = body + len + (len & 1);
+    }
+    if (!fmt || !pcm) throw new Error('в WAV нет fmt/data');
+    const bps = fmt.bits >> 3, frame = bps * fmt.ch, n = Math.floor(pcm[1] / frame);
+    const isFloat = fmt.code === 3;
+    const sample = (o) => {
+      if (isFloat) return fmt.bits === 64 ? dv.getFloat64(o, true) : dv.getFloat32(o, true);
+      switch (bps) {
+        case 1: return (data[o] - 128) / 128;
+        case 2: return dv.getInt16(o, true) / 32768;
+        case 3: return ((data[o] | (data[o + 1] << 8) | (data[o + 2] << 16)) << 8 >> 8) / 8388608;
+        default: return dv.getInt32(o, true) / 2147483648;
+      }
+    };
+    const x = new Float32Array(n);
+    let peak = 1e-6;
+    for (let i = 0; i < n; i++) {
+      let v = 0; for (let c = 0; c < fmt.ch; c++) v += sample(pcm[0] + i * frame + c * bps);
+      x[i] = v / fmt.ch; if (Math.abs(x[i]) > peak) peak = Math.abs(x[i]);
+    }
+    const k = 1 - Math.exp(-1 / (fmt.rate * 0.01));   // centre line: ~10 ms low-pass
+    const hyst = peak * 0.06, tPer = 3500000 / fmt.rate;
+    const edges = []; let centre = 0, level = 0;
+    for (let i = 0; i < n; i++) {
+      centre += (x[i] - centre) * k;
+      if (!level && x[i] > centre + hyst) { level = 1; edges.push(i * tPer); }
+      else if (level && x[i] < centre - hyst) { level = 0; edges.push(i * tPer); }
+    }
+    const t = Object.create(Tape.prototype);
+    t.name = name; t.blocks = []; t.edges = Float64Array.from(edges); t.length = n * tPer;
+    t.playing = false; t.pos = 0; t.startT = 0; t.autoStart = true;
+    t.wavInfo = `${fmt.rate} Гц, ${fmt.bits} бит, ${(n / fmt.rate).toFixed(1)} с`;
+    return t;
+  }
+  play(T) { if (!this.playing) { this.playing = true; this.startT = T - (this.pos > 0 ? this.edges[this.pos - 1] : 0); } }
+  stop() { this.playing = false; }
+  rewind() { this.playing = false; this.pos = 0; }
+  levelAt(T) {
+    if (!this.playing) return 0;
+    const rel = T - this.startT;
+    while (this.pos < this.edges.length && this.edges[this.pos] <= rel) this.pos++;
+    if (this.pos >= this.edges.length) { this.playing = false; this.pos = 0; return 0; }
+    return this.pos & 1;
+  }
+  ear(T, pc) {
+    if (!this.playing && this.autoStart && pc >= 0x0556 && pc < 0x0610 && this.pos < this.edges.length) this.play(T);
+    return this.levelAt(T);
+  }
+  levelOf(T) { // level at absolute T without moving the read position; -1 when not playing
+    if (!this.playing) return -1;
+    const rel = T - this.startT, e = this.edges;
+    if (rel < 0) return -1;
+    let lo = 0, hi = e.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (e[mid] <= rel) lo = mid + 1; else hi = mid; }
+    return lo >= e.length ? -1 : lo & 1;
+  }
+  get progress() { return this.edges.length ? this.pos / this.edges.length : 0; }
+}
+
+root.Byte01 = Byte01; root.Tape = Tape; root.BYTE_KEYMAP = KEYMAP;
+if (typeof module !== 'undefined') module.exports = { Byte01, Tape };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Эмулятор ПЭВМ «Байт-01»</title>
+<style>
+  :root { --bg:#1b1d22; --panel:#262a31; --fg:#e6e6e6; --mut:#9aa3ad; --acc:#e0a33a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
+  header { padding:10px 16px; display:flex; align-items:baseline; gap:12px; border-bottom:1px solid #333; }
+  header h1 { font-size:18px; margin:0; } header span { color:var(--mut); font-size:12px; }
+  main { display:flex; gap:16px; padding:16px; flex-wrap:wrap; }
+  #screenWrap { flex: 1 1 640px; max-width:960px; background:#000; padding:0; border-radius:6px; overflow:hidden; box-shadow:0 4px 24px #0008; }
+  canvas { display:block; width:100%; aspect-ratio:4/3; image-rendering:pixelated; image-rendering:crisp-edges; }
+  aside { flex:1; min-width:280px; max-width:420px; display:flex; flex-direction:column; gap:12px; }
+  .box { background:var(--panel); border-radius:6px; padding:10px 12px; }
+  .box h3 { margin:0 0 8px; font-size:13px; color:var(--acc); text-transform:uppercase; letter-spacing:.05em; }
+  button, select, label.file { background:#353b44; color:var(--fg); border:1px solid #4a515c; border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover, label.file:hover { background:#414854; }
+  button.on { background:#6a4f1c; border-color:#e0a63a; box-shadow: inset 0 2px 4px #0008; }
+  label.file input { display:none; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
+  .mut { color:var(--mut); font-size:12px; }
+  table.keys { border-collapse:collapse; font-size:12px; width:100%; }
+  table.keys td { padding:2px 4px; border-bottom:1px solid #333; } table.keys td:first-child { color:var(--acc); white-space:nowrap; }
+  #status { font-family:ui-monospace, monospace; font-size:12px; color:var(--mut); }
+  #drop { position:fixed; inset:0; background:#e0a33a33; border:4px dashed var(--acc); display:none; align-items:center; justify-content:center; font-size:28px; }
+  progress { width:100%; }
+</style>
+</head>
+<body>
+<header><h1>ПЭВМ «Байт-01»</h1><span>БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org</span></header>
+<main>
+  <div id="screenWrap"><canvas id="scr" width="640" height="240" tabindex="0"></canvas></div>
+  <aside>
+    <div class="box">
+      <h3>Питание</h3>
+      <div class="row">Модель: <select id="selModel"><option value="byte01">«Байт-01» (128К, КВУ)</option><option value="byte">«Байт» (48К)</option><option value="byte128">«Байт» 128К (TR-DOS 5.04T)</option></select>
+</div>
+      <div class="row">
+        <button id="bReset" title="Сброс: загрузка системы с дискеты">Сброс</button>
+        <button id="bBasic" title="Сброс с нажатыми «ЫВА» — сразу в Бейсик">Сброс в Бейсик</button>
+        <button id="bTrdos" title="Сброс с загрузкой TR-DOS 5.01 с системного диска; диск, стоящий в A:, остаётся в A:">Сброс в TR-DOS</button>
+        <button id="bNmi" title="Кнопка «Прер.» на адаптере (NMI)">Прер.</button>
+        <button id="bPause">Пауза</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="cSound" checked> Звук</label>
+        <label title="Кнопка «Совмест.» «Байта»: подменяет части ПЗУ кодом из DD71 (РТ7) по карте DD66 (РТ5), после чтения порта #1F. На «Байт-01» её нет — включение переключает модель на «Байт»"><input type="checkbox" id="cCompat"> Совмест.</label>
+        <label><input type="checkbox" id="cTurbo"> Турбо</label>
+        <label><input type="checkbox" id="cKvu" checked> КВУ подключено</label>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Дисковод</h3>
+      <div class="row">A: <select id="selA"></select> <label class="file">Файл…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img"></label></div>
+      <div class="row">B: <select id="selB"></select> <label class="file">Файл…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img"></label></div>
+      <div class="row"><label><input type="checkbox" id="cAutoTrdos" checked> TRD/SCL в A: — сразу запускать TR-DOS</label></div>
+      <div class="row"><button id="bSaveA">Сохранить A:</button><span class="mut">KDI: 5×1024, 2×80 (CP/M «Байт-01»)</span></div>
+    </div>
+    <div class="box">
+      <h3>Магнитофон / снимки</h3>
+      <div class="row"><label class="file">Открыть TAP/WAV/SNA/Z80…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80"></label>
+        <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
+      <div class="row"><label><input type="checkbox" id="cFastTape"> Ускорять загрузку</label>
+        <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></div>
+      <progress id="tapeProg" max="1" value="0"></progress>
+      <div class="mut" id="tapeName">Кассета не вставлена. Лента запускается сама при LOAD.</div>
+    </div>
+    <div class="box">
+      <h3>Клавиатура</h3>
+      <table class="keys">
+        <tr><td>Shift</td><td>ПРОПИСНЫЕ (CS)</td></tr>
+        <tr><td>Ctrl</td><td>РЕГ1 (SS)</td></tr>
+        <tr><td>Tab</td><td>РЕГ1+ПРОПИСНЫЕ (расширенный режим)</td></tr>
+        <tr><td>Стрелки, Backspace</td><td>курсор, УДАЛЕНИЕ</td></tr>
+        <tr><td>Esc</td><td>ОСТАНОВ (CS+Space)</td></tr>
+        <tr><td>[ ] ; ' , .</td><td>Х(ПФ1) Ъ(ПФ2) Ж(ПФ3) Э(ПФ4) Б(ПФ5) Ю(ПФ6)</td></tr>
+        <tr><td>- = \</td><td>ЛАТ, ЛАТ/РУС, РУС</td></tr>
+        <tr><td>Insert Home End `</td><td>РЕД, ПОЗИТ, НЕГАТ, ГРАФ</td></tr>
+        <tr><td>Цифр. блок 8/2/4/6/0</td><td>Kempston-джойстик</td></tr>
+      </table>
+      <div class="mut" style="margin-top:6px">В CP/M меню выберите пункт цифрой. «Сброс в Бейсик» — без дискеты.</div>
+    </div>
+    <div class="box"><div id="status"></div></div>
+  </aside>
+</main>
+<div id="drop">Отпустите файл: KDI/TRD/SCL → дисковод A, TAP/WAV/SNA/Z80 → магнитофон</div>
+<script>
+// load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
+(async () => {
+  const v = Date.now();
+  for (const f of ['z80.js', 'fdc.js', 'byte01.js', 'ui.js'])
+    await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
+})();
+</script>
+</body>
+</html>
