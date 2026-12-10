@@ -510,8 +510,14 @@ class Byte01 {
     if (this.holdKeysFrames > 0) this.holdKeysFrames--;
     this.fdc.tick();
     if (this.audio) this.audio(this.mixAudio());
-    else for (const e of this.beepLog) if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
+    else for (const e of this.beepLog) this.soundWrite(e); // no sound, but the chips keep their state
     if (this.tape && this.tape.playing) this.tape.levelAt(this.frameBase);
+  }
+
+  // apply one logged AY or ВИ53 register write to the sound generators
+  soundWrite(e) {
+    if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
+    else if (e[1] === 'pit') { if (e[2] === 3) this.pit.writeCtl(e[3]); else this.pit.writeCh(e[2], e[3]); }
   }
 
   // ---- audio: beeper + 3 channels of КР580ВИ53 ----
@@ -534,8 +540,7 @@ class Byte01 {
       while (li < log.length && log[li][0] <= T) {
         const e = log[li++];
         if (e[1] === 'b') beep = e[2];
-        else if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
-        else if (e[2] === 3) pit.writeCtl(e[3]); else pit.writeCh(e[2], e[3]);
+        else this.soundWrite(e);
       }
       let v = beep ? 0.35 : 0;
       for (let ch = 0; ch < 3; ch++) v += pit.level(ch, tickPerSample) * 0.15;
@@ -543,8 +548,8 @@ class Byte01 {
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
       out[i] = this.soundOn ? v : 0;
     }
-    // remaining PIT writes
-    while (li < log.length) { const e = log[li++]; if (e[1] === 'ay') this.aySynth.write(e[2], e[3]); else if (e[1] === 'pit') { if (e[2] === 3) pit.writeCtl(e[3]); else pit.writeCh(e[2], e[3]); } }
+    // writes that came after the last sample
+    while (li < log.length) this.soundWrite(log[li++]);
     return out;
   }
 

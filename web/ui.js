@@ -24,31 +24,50 @@
   // by «Сброс в TR-DOS» and by the TRD/SCL autostart
   const SYS_DISKS = ['cpm_sys.kdi', 'trdos504.kdi'];
   let sysDiskName = 'cpm_sys.kdi';
+  // disks opened from files, by the value of their list option; the Disk object is kept, so
+  // choosing it again brings it back with everything written to it
+  const userDisks = new Map();
+  // name is a built-in image, a userDisks key, or (with data) the name of an opened file
   const insert = async (drv, name, data) => {
     if (!name) { m.fdc.drives[drv] = null; return; }
-    const origName = name;
+    const user = userDisks.get(name);
+    let disk = user && user.disk;
+    const origName = user ? user.origName : name;
     if (drv === 0 && SYS_DISKS.includes(name)) sysDiskName = name;
-    if (!data) data = await get('disks/' + name);
-    else data = new Uint8Array(data);
-    if (/\.scl$/i.test(name)) {
-      try { data = Disk.sclToTrd(data); } catch (e) { alert(name + ': ' + e.message); return; }
-      name = name.replace(/\.scl$/i, '.trd');
+    if (!disk) {
+      if (!data) data = await get('disks/' + name);
+      else data = new Uint8Array(data);
+      if (/\.scl$/i.test(name)) {
+        try { data = Disk.sclToTrd(data); } catch (e) { alert(name + ': ' + e.message); return; }
+        name = name.replace(/\.scl$/i, '.trd');
+      }
+      disk = new Disk(data, name);
     }
-    m.fdc.drives[drv] = new Disk(data, name);
+    m.fdc.drives[drv] = disk;
     // TRD/SCL in A: start TR-DOS right away (it lives on the system disk, Байт-01 has no TR-DOS ROM)
     if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte128') m.resetTrdos();
     if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte01') {
       const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
-      m.bootTrdos(sys, m.fdc.drives[0], () => { $('status').textContent = 'TR-DOS запущен (' + sysDiskName + '), диск ' + name + ' в A:'; scr.focus(); });
+      m.bootTrdos(sys, disk, () => { $('status').textContent = 'TR-DOS запущен (' + sysDiskName + '), диск ' + disk.name + ' в A:'; scr.focus(); });
     }
+    return disk;
+  };
+  // insert a disk from a file and add it to the drive's list
+  const insertFile = async (drv, sel, name, buf) => {
+    const disk = await insert(drv, name, buf);
+    if (!disk) return;
+    const key = 'user:' + userDisks.size;
+    userDisks.set(key, { disk, origName: name });
+    sel.add(new Option(name, key));
+    sel.value = key;
   };
   await insert(0, 'cpm_sys.kdi');
   $('selA').onchange = () => insert(0, $('selA').value);
   $('selB').onchange = () => insert(1, $('selB').value);
   const fileTo = (inp, drv, sel) => inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    await insert(drv, f.name, await f.arrayBuffer());
-    sel.add(new Option(f.name, '')); sel.selectedIndex = sel.options.length - 1; inp.value = '';
+    await insertFile(drv, sel, f.name, await f.arrayBuffer());
+    inp.value = '';
   };
   fileTo($('fA'), 0, $('selA')); fileTo($('fB'), 1, $('selB'));
   $('bSaveA').onclick = () => {
@@ -66,7 +85,7 @@
       try { m.tape = Tape.fromWav(d, name); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
       catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
     }
-    else if (/\.(kdi|trd|scl|img)$/i.test(name)) { await insert(0, name, buf); $('selA').add(new Option(name, '')); $('selA').selectedIndex = $('selA').options.length - 1; }
+    else if (/\.(kdi|trd|scl|img)$/i.test(name)) await insertFile(0, $('selA'), name, buf);
   };
   $('fTape').onchange = async () => { const f = $('fTape').files[0]; if (f) await openMedia(f.name, await f.arrayBuffer()); $('fTape').value = ''; };
   $('bPlay').onclick = () => m.tape && m.tape.play(m.totalT());
