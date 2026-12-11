@@ -159,6 +159,8 @@
   $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Пуск' : 'Пауза'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
+  $('cNoWait').onchange = () => { m.noContention = $('cNoWait').checked; scr.focus(); };
+  m.noContention = $('cNoWait').checked;  // the browser may restore the checkbox on reload
   $('cKvu').onchange = () => { m.kvu = $('cKvu').checked && m.model === 'byte01'; };
 
   // ---- keyboard ----

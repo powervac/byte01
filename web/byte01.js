@@ -244,7 +244,8 @@ class Byte01 {
 
   // contention delay for a T-state starting at t whose address is a (called by the Z80 core)
   wait(t, a) {
-    if ((a & 0xc000) !== 0x4000) return 0;
+    // noContention: not in the real machine — for programs written for clones without slowdown
+    if (this.noContention || (a & 0xc000) !== 0x4000) return 0;
     const FT = this.frameT;
     return this.cdel[t >= FT ? (t - FT) % FT : t < 0 ? 0 : t];
   }
