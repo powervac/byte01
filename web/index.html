@@ -54,14 +54,14 @@
     </div>
     <div class="box">
       <h3>Дисковод</h3>
-      <div class="row">A: <select id="selA"></select> <label class="file">Файл…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img"></label></div>
-      <div class="row">B: <select id="selB"></select> <label class="file">Файл…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img"></label></div>
+      <div class="row">A: <select id="selA"></select> <label class="file">Файл…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
+      <div class="row">B: <select id="selB"></select> <label class="file">Файл…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
       <div class="row"><label><input type="checkbox" id="cAutoTrdos" checked> TRD/SCL в A: — сразу запускать TR-DOS</label></div>
       <div class="row"><button id="bSaveA">Сохранить A:</button><span class="mut">KDI: 5×1024, 2×80 (CP/M «Байт-01»)</span></div>
     </div>
     <div class="box">
       <h3>Магнитофон / снимки</h3>
-      <div class="row"><label class="file">Открыть TAP/WAV/SNA/Z80…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80"></label>
+      <div class="row"><label class="file">Открыть TAP/WAV/SNA/Z80/ZIP…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80,.zip"></label>
         <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
       <div class="row"><button id="bSaveSnap" title="Сохранить в файл .sna всю память и регистры. Загружается кнопкой «Открыть» или перетаскиванием">Сохранить снимок (SNA)</button></div>
       <div class="row"><label><input type="checkbox" id="cFastTape"> Ускорять загрузку</label>
@@ -87,12 +87,12 @@
     <div class="box"><div id="status"></div></div>
   </aside>
 </main>
-<div id="drop">Отпустите файл: KDI/TRD/SCL → дисковод A, TAP/WAV/SNA/Z80 → магнитофон</div>
+<div id="drop">Отпустите файл: KDI/TRD/SCL → дисковод A, TAP/WAV/SNA/Z80 → магнитофон. Можно в ZIP</div>
 <script>
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
   const v = Date.now();
-  for (const f of ['z80.js', 'fdc.js', 'byte01.js', 'ui.js'])
+  for (const f of ['z80.js', 'fdc.js', 'byte01.js', 'zip.js', 'ui.js'])
     await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
 })();
 </script>

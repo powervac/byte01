@@ -62,10 +62,30 @@
   };
   $('selA').onchange = () => insert(0, $('selA').value);
   $('selB').onchange = () => insert(1, $('selB').value);
+  const DISK_FILE = /\.(kdi|trd|scl|img)$/i, ANY_FILE = /\.(kdi|trd|scl|img|tap|wav|sna|z80)$/i;
+  // The file to load out of a ZIP: the only suitable one, or the one the user picks.
+  // Returns { name, buf }, or null if there is nothing to load.
+  const unzip = async (zipName, buf, wanted) => {
+    try {
+      const found = zipEntries(new Uint8Array(buf)).filter(e => wanted.test(e.name))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
+      if (!found.length) { alert(zipName + ': в архиве нет подходящих файлов'); return null; }
+      let pick = found[0];
+      if (found.length > 1) {
+        const list = found.map((e, i) => `${i + 1}. ${e.name}`).join('\n');
+        const n = prompt(`В архиве ${zipName} несколько файлов. Какой открыть? Введите номер:\n${list}`, '1');
+        pick = found[Number(n) - 1];
+        if (!pick) return null;
+      }
+      return { name: pick.name, buf: await pick.read() };
+    } catch (e) { alert(zipName + ': ' + e.message); return null; }
+  };
   const fileTo = (inp, drv, sel) => inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    await insertFile(drv, sel, f.name, await f.arrayBuffer());
+    let file = { name: f.name, buf: await f.arrayBuffer() };
     inp.value = '';
+    if (/\.zip$/i.test(file.name)) file = await unzip(file.name, file.buf, DISK_FILE);
+    if (file) await insertFile(drv, sel, file.name, file.buf);
   };
   fileTo($('fA'), 0, $('selA')); fileTo($('fB'), 1, $('selB'));
   $('bSaveA').onclick = () => {
@@ -75,6 +95,11 @@
 
   // ---- tape / snapshots ----
   const openMedia = async (name, buf) => {
+    if (/\.zip$/i.test(name)) {
+      const file = await unzip(name, buf, ANY_FILE);
+      if (file) await openMedia(file.name, file.buf);
+      return;
+    }
     const d = new Uint8Array(buf);
     if (/\.sna$/i.test(name)) {
       const need = Byte01.snapshotModel(d);      // a 128K snapshot switches the model if needed
@@ -88,7 +113,7 @@
       try { m.tape = Tape.fromWav(d, name); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
       catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
     }
-    else if (/\.(kdi|trd|scl|img)$/i.test(name)) await insertFile(0, $('selA'), name, buf);
+    else if (DISK_FILE.test(name)) await insertFile(0, $('selA'), name, buf);
   };
   $('fTape').onchange = async () => { const f = $('fTape').files[0]; if (f) await openMedia(f.name, await f.arrayBuffer()); $('fTape').value = ''; };
   $('bSaveSnap').onclick = () => {
