@@ -125,6 +125,11 @@ class AY {
   }
 }
 
+// «Байт-01» with port #7FFD: the page of its RAM behind each Spectrum 128 page 0..7. With #7FFD = 0
+// the map is the usual one of «Байт-01»: 5 = its screen (page 1), 2 = #8000 (page 4), 0 = #C000 (page 5),
+// 7, the shadow screen = its second screen (page 3). Pages 4 and 6 share RAM with its own TR-DOS (6, 7)
+const PAGE_7FFD = [5, 0, 4, 2, 6, 1, 7, 3];
+
 class Byte01 {
   constructor(opts) {
     this.rom = opts.rom;           // 16K
@@ -134,6 +139,7 @@ class Byte01 {
     this.gate1f = false;           // DD29.2: set by reading port #1F, cleared by reset
     this.p7ffd = 0;                // «Байт» 128К: memory port #7FFD
     this.pagingA0 = true;          // its decoder also checks A0 (off: only A15 and A1, as real hardware)
+    this.port7ffd = false;         // «Байт-01» with port #7FFD added: paging at #C000 and a shadow screen
     this.dosActive = false;        // Beta Disk: shadow TR-DOS ROM paged in
     this.trdosOn = true;           // «Байт», «Байт» 128К: the Beta Disk controller is installed
     this.beta01 = false;           // «Байт-01»: standard Beta Disk instead of its own TR-DOS (КВУ)
@@ -162,6 +168,9 @@ class Byte01 {
     this.pentProm = opts.pentProm || null; // frame PROM with the «Пентагон» frame, 320 lines
     this.analyzeProms(dd10, dd11);
     this.fb = new Uint32Array(this.W * this.H);
+    this.noFlicker = true;         // blend the two screens when they are swapped every frame
+    this.swapped = false;          // the screen (#7FFD bit 3) was swapped during this frame
+    this.swapLog = 0;              // the same for the last 8 frames, one bit each
     this.frames = 0;
     this.frameBase = 0;            // total T at frame start
     this.tape = null;
@@ -431,6 +440,10 @@ class Byte01 {
     let s0 = null, s1 = this.pages[1], s2 = this.pages[4], s3 = this.pages[5];
     if (c & 1) s0 = this.pages[0];
     if (c & 2) s1 = this.pages[3];
+    if (this.model === 'byte01' && this.port7ffd) {  // #F0 bits 3 and 4 below still take over #C000
+      s3 = this.pages[PAGE_7FFD[this.p7ffd & 7]];
+      if (this.p7ffd & 8) this.vram = this.pages[PAGE_7FFD[7]];
+    }
     if (c & 0x10) { s2 = this.pages[6]; s3 = this.pages[7]; }
     if (c & 0x40) s0 = this.pages[6];
     if (c & 8) { s0 = this.pages[4]; s1 = this.pages[5]; s2 = this.pages[6]; s3 = this.pages[7]; }
@@ -438,7 +451,9 @@ class Byte01 {
     // replaces 0000-3FFF while the CPU executes it (entered via #3Dxx, left on a fetch from #4000+)
     if ((c & 0x80) && this.trdosActive) s0 = this.pages[7];
     this.slots = [s0, s1, s2, s3];
-    this.romWP = !!(c & 4);
+    // In TR-DOS mode the RAM at 0000-3FFF stands in for the BASIC and TR-DOS ROMs and must not be
+    // writable: scrolling a long LIST copies a screen line to #38E0, which overwrote BASIC and hung it
+    this.romWP = !!(c & 0x84);
   }
 
   trdosCheck(pc) {
@@ -497,6 +512,17 @@ class Byte01 {
     if (this.tape && this.tape.ear(this.totalT(), this.cpu.pc)) v |= 0x40;
     return v;
   }
+  // #7FFD: A15=0, A1=0, and with «pagingA0» also A0=1. Without A0 the even ports of the border
+  // switch memory too (OUT (#00),A in old 48K games) and such games crash; some programs, though,
+  // page through even ports like #FC and need the loose decoding. True if the port was this one
+  paging(port, v) {
+    if ((port & 0x8002) !== 0 || (this.pagingA0 && !(port & 1))) return false;
+    if (!(this.p7ffd & 0x20)) {
+      if ((v ^ this.p7ffd) & 8) { this.renderTo(this.cpu.tstates); this.swapped = true; }
+      this.p7ffd = v; this.mapMem();
+    }
+    return true;
+  }
   out(port, v) {
     const p = port & 0xff;
     if (this.dosActive) {
@@ -506,18 +532,7 @@ class Byte01 {
     if (this.gs && (p === 0xb3 || p === 0xbb)) { this.gsSync(); this.gs.hostWrite(p, v); return; }
     const dac = this.dacPort(p);
     if (dac >= 0) { this.beepLog.push([this.cpu.tstates, 'dac', dac, v]); return; }
-    if (this.model === 'byte128') {
-      // #7FFD: A15=0, A1=0, and with «pagingA0» also A0=1. Without A0 the even ports of the border
-      // switch memory too (OUT (#00),A in old 48K games) and such games crash; some programs, though,
-      // page through even ports like #FC and need the loose decoding
-      if ((port & 0x8002) === 0 && (!this.pagingA0 || (port & 1))) {
-        if (!(this.p7ffd & 0x20)) {
-          if ((v ^ this.p7ffd) & 8) this.renderTo(this.cpu.tstates);
-          this.p7ffd = v; this.mapMem();
-        }
-        return;
-      }
-    }
+    if (this.model === 'byte128' && this.paging(port, v)) return;
     if (this.kvu) {
       if (p === 0xf0) { this.config = v; this.mapMem(); return; }
       if ((p & 0x9f) === 0x08) { this.fdc.write((p >> 5) & 3, v); return; }
@@ -525,6 +540,8 @@ class Byte01 {
       if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return;
     }
     if ((p & 0x35) === 0x05 && this.model === 'byte01') { this.renderTo(this.cpu.tstates); this.screenMode = v; return; }
+    // after the ports of «Байт-01»: OUT (#09),A of its disk controller would look like #7FFD
+    if (this.model === 'byte01' && this.port7ffd && this.paging(port, v)) return;
     if (this.ayOn && (port & 0xc002) === 0xc000) { this.ay.sel = v & 15; return; }      // AY #FFFD
     if (this.ayOn && (port & 0xc002) === 0x8000) {                                         // AY #BFFD
       this.ay.write(this.ay.sel, v); this.beepLog.push([this.cpu.tstates, 'ay', this.ay.sel, v]); return;
@@ -549,6 +566,9 @@ class Byte01 {
   runFrame() {
     if (this.auto) this.autoStep();
     const cpu = this.cpu, FT = this.frameT, IL = this.intLen;
+    if (!this.prevFb || this.prevFb.length !== this.fb.length) this.prevFb = new Uint32Array(this.fb.length);
+    this.prevFb.set(this.fb);
+    this.swapped = false;
     this.beepLog = [];
     this.beepStart = this.beeper;
     if (this.gs) { this.gs.log.length = 0; this.gsStart = [this.gs.left, this.gs.right]; }
@@ -567,6 +587,7 @@ class Byte01 {
     }
     if (this.gs) this.gsSync();
     this.renderTo(FT);
+    this.swapLog = ((this.swapLog << 1) | (this.swapped ? 1 : 0)) & 0xff;
     this.rq -= this.FP;
     cpu.tstates -= FT;
     this.frameBase += FT;
@@ -576,6 +597,20 @@ class Byte01 {
     if (this.audio) this.audio(this.mixAudio());
     else for (const e of this.beepLog) this.soundWrite(e); // no sound, but the chips keep their state
     if (this.tape && this.tape.playing) this.tape.levelAt(this.frameBase);
+  }
+
+  // The picture to show. Programs that swap the two screens every frame count on the eye mixing
+  // them; a monitor running at 60 or 120 Hz shows our ~49 frames unevenly and the mix turns into
+  // jerking, so in that case (6 of the last 8 frames swapped) the average of two frames is shown
+  picture() {
+    let n = 0;
+    for (let b = this.swapLog; b; b >>= 1) n += b & 1;
+    const a = this.fb, p = this.prevFb;
+    if (!this.noFlicker || n < 6 || !p || p.length !== a.length) return a;
+    if (!this.mixFb || this.mixFb.length !== a.length) this.mixFb = new Uint32Array(a.length);
+    const m = this.mixFb;
+    for (let i = 0; i < a.length; i++) m[i] = (((a[i] & 0xfefefefe) >>> 1) + ((p[i] & 0xfefefefe) >>> 1) + (a[i] & p[i] & 0x01010101)) >>> 0;
+    return m;
   }
 
   // apply one logged AY or ВИ53 register write to the sound generators
@@ -642,8 +677,10 @@ class Byte01 {
   // SNA: 48K = 27 bytes of registers + 48K, PC is on the stack. 128K = the same, then PC, port #7FFD,
   // TR-DOS flag and the remaining RAM pages. «Байт-01» has its own ports: 4 more bytes at the end
   // (#B1, config, screen mode, TR-DOS), so its snapshots open only here.
-  static snapshotModel(d) {              // 'byte01', 'byte128', or null (48K — loads into any model)
-    if (d.length === 131107 && d[131103] === 0xb1) return 'byte01';
+  static snapshotModel(d) {      // 'byte01', 'byte01p', 'byte128', or null (48K — loads into any model)
+    const mark = d.length === 131107 || d.length === 147491 ? d[d.length - 4] : 0; // our 4 extra bytes
+    if (mark === 0xb1) return 'byte01';
+    if (mark === 0xb2) return 'byte01p';
     return d.length === 131103 || d.length === 147487 ? 'byte128' : null;
   }
   saveSNA() {
@@ -660,14 +697,14 @@ class Byte01 {
       [pc & 255, pc >> 8].forEach((v, k) => { const a = (sp + k) & 0xffff; if (a >= 0x4000) o[27 + a - 0x4000] = v; });
       return o;
     }
-    const p7ffd = b01 ? 0 : this.p7ffd, top = p7ffd & 7;
+    const p7ffd = b01 && !this.port7ffd ? 0 : this.p7ffd, top = p7ffd & 7;
     const rest = [0, 1, 2, 3, 4, 5, 6, 7].filter(n => n !== 5 && n !== 2 && n !== top);
     const o = new Uint8Array(49183 + rest.length * 16384 + (b01 ? 4 : 0));
     o.set(head);
     [5, 2, top].forEach((n, k) => o.set(this.pages[n], 27 + k * 16384));
     o.set([pc & 255, pc >> 8, p7ffd, this.dosActive ? 1 : 0], 49179);
     rest.forEach((n, k) => o.set(this.pages[n], 49183 + k * 16384));
-    if (b01) o.set([0xb1, this.config, this.screenMode, this.trdosActive ? 1 : 0], o.length - 4);
+    if (b01) o.set([this.port7ffd ? 0xb2 : 0xb1, this.config, this.screenMode, this.trdosActive ? 1 : 0], o.length - 4);
     return o;
   }
   loadSNA(d) {
@@ -685,7 +722,11 @@ class Byte01 {
         .forEach((n, k) => this.pages[n].set(d.subarray(49183 + k * 16384, 49183 + (k + 1) * 16384)));
       c.pc = d[49179] | (d[49180] << 8);
       if (this.model === 'byte128') { this.p7ffd = d[49181]; this.dosActive = !!d[49182]; }
-      else { this.config = d[131104]; this.screenMode = d[131105]; this.trdosActive = !!d[131106]; }
+      else {
+        [this.config, this.screenMode] = d.subarray(d.length - 3);
+        this.trdosActive = !!d[d.length - 1];
+        if (this.port7ffd) this.p7ffd = d[49181];
+      }
       this.mapMem();
       return;
     }

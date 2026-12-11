@@ -29,8 +29,8 @@ byte01/
 │   │   ├── DD9_RT5.rom  — строчное ПЗУ видеоконтроллера (КР556РТ5), zxbyte.org
 │   │   ├── DD10_RT5.rom — кадровое ПЗУ видеоконтроллера (КР556РТ5), zxbyte.org
 │   │   ├── byte/        — «Байт» 48К: byte_dd72_dd73.rom (ПЗУ), dd66_rt5.bin и dd71_rt7.bin («Совмест.»), zxbyte.org
-│   │   └── byte128/     — «Байт» 128К: 128-0.rom, 128-1.rom (ZX Spectrum 128, из исходников Fuse,
-│   │                      CRC32 E76799D2 / B96A36BE), trdos504t.rom (TR-DOS 5.04T, файл пользователя)
+│   │   └── byte128/     — «Байт» 128К: 128p-0.rom (меню «Пентагона» с TR-DOS, CRC32 124AD9E0), 128-1.rom
+│   │                      (ZX Spectrum 128, из исходников Fuse, B96A36BE), trdos504t.rom (TR-DOS 5.04T)
 │   └── disks/           — образы дисков с zxbyte.org: cpm_sys.kdi (CP/M + TR-DOS 5.01), trdos504.kdi
 │                          (TR-DOS 5.04), byte01.trd, cpm_games1/2.kdi, wordstar.kdi, biblio.kdi
 ├── tools/

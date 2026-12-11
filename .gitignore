@@ -3,3 +3,7 @@
 
 .DS_Store
 __pycache__/
+
+# приложение на Electron: скачанные пакеты и готовая сборка
+/node_modules/
+/dist/

@@ -20,12 +20,28 @@
   button.on { background:#6a4f1c; border-color:#e0a63a; box-shadow: inset 0 2px 4px #0008; }
   label.file input { display:none; }
   .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
+  .row[hidden] { display:none; }
   .mut { color:var(--mut); font-size:12px; }
   table.keys { border-collapse:collapse; font-size:12px; width:100%; }
   table.keys td { padding:2px 4px; border-bottom:1px solid #333; } table.keys td:first-child { color:var(--acc); white-space:nowrap; }
   #status { font-family:ui-monospace, monospace; font-size:12px; color:var(--mut); }
   #drop { position:fixed; inset:0; background:#e0a33a33; border:4px dashed var(--acc); display:none; align-items:center; justify-content:center; font-size:28px; }
   progress { width:100%; }
+  dialog { background:var(--panel); color:var(--fg); border:1px solid #4a515c; border-radius:6px; max-width:520px; width:90%; }
+  dialog::backdrop { background:#000a; }
+  #chooserList { display:flex; flex-direction:column; gap:4px; max-height:50vh; overflow:auto; margin-bottom:12px; }
+  #chooserList button { text-align:left; }
+  /* side by side: the page itself does not scroll, only the settings on the right; the screen shrinks
+     to the window height (77px = header and padding, --ratio is set by fitScreen) */
+  @media (min-width: 700px) {
+    body { height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    main { flex:1; min-height:0; flex-wrap:nowrap; align-items:flex-start; }
+    #screenWrap { flex:1 1 0; min-width:0; max-width:min(960px, calc((100vh - 77px) * var(--ratio, 1.25))); }
+    aside { flex:0 0 clamp(280px, 32vw, 420px); height:100%; overflow-y:auto; overscroll-behavior:contain; }
+    aside > * { flex-shrink:0; }
+    header { white-space:nowrap; overflow:hidden; }
+    header span { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  }
 </style>
 </head>
 <body>
@@ -45,7 +61,7 @@
     </div>
     <div class="box">
       <h3>Machine</h3>
-      <div class="row">Model: <select id="selModel"><option value="byte">Byte 48K, original</option><option value="byte128">Byte 128K, extended memory</option><option value="byte128p" selected>Byte 128K + our CPLD</option><option value="byte01">Byte-01 (128K, KVU)</option></select>
+      <div class="row">Model: <select id="selModel"><option value="byte">Byte 48K, original</option><option value="byte128">Byte 128K, extended memory</option><option value="byte128p" selected>Byte 128K + our CPLD</option><option value="byte01">Byte-01 (128K, KVU)</option><option value="byte01p">Byte-01 + port #7FFD</option></select>
 </div>
       <div class="row">
         <button id="bReset" title="Reset: boot the system from the floppy">Reset</button>
@@ -75,11 +91,17 @@
       <div class="row" title="Channel mixing. Left end: the left and right channels are fully apart. Right end: full mono">
         <span>Separate</span><input type="range" id="rMix" min="0" max="100" value="30" style="flex:1"><span>Mono</span>
       </div>
+      <div class="row" title="When a program swaps its two screens every frame, show their average. Without it a 60 or 120 Hz monitor makes such pictures jerk">
+        <label><input type="checkbox" id="cNoFlicker" checked> No flicker (blend two screens)</label>
+      </div>
+      <div class="row" title="Show 60 frames per second to match the monitor: smoother, but the whole computer, music included, runs about 23% faster (20% with the Pentagon switch off)">
+        <label><input type="checkbox" id="c60"> 60 fps (smoother, runs faster)</label>
+      </div>
       <div class="row" id="lA0" title="Port #7FFD of the 128K models. On: A15=0, A1=0 and A0=1, so 48K games that write the border through port #00 do not crash. Off: only A15 and A1, like the real hardware, for programs that switch memory through even ports such as #FC">
         <label><input type="checkbox" id="cA0" checked> Strict memory port (check A0)</label>
       </div>
       <div class="row" id="lDos" title="Standard: as on the ZX Spectrum. Byte-01: its own TR-DOS from the system disk and its own ports; it needs the Byte-01 memory, so other models do not have it">TR-DOS type:
-        <select id="selDos"><option value="beta">standard (Beta Disk)</option><option value="kvu">Byte-01 (own ports)</option></select>
+        <select id="selDos"><option value="beta">standard 5.04T (Beta Disk)</option><option value="kvu">Byte-01 5.01 (own ports)</option><option value="kvu504">Byte-01 5.04 (own ports)</option></select>
       </div>
       <div class="row">
         <button id="bFF" title="Run fast without sound; press again for normal speed">⏩ Fast forward</button>
@@ -111,6 +133,11 @@
     <div class="box"><div id="status"></div></div>
   </aside>
 </main>
+<dialog id="chooser">
+  <p id="chooserTitle"></p>
+  <div id="chooserList"></div>
+  <form method="dialog"><button value="">Cancel</button></form>
+</dialog>
 <div id="drop">Drop a file: KDI/TRD/SCL → drive A, TAP/WAV/SNA/Z80 → tape. ZIP works too</div>
 <script>
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code

@@ -22,10 +22,11 @@
   // system disks that carry TR-DOS (loaded via menu item 2); the last one chosen for A: is used
   // by «Сброс в TR-DOS» and by the TRD/SCL autostart
   const SYS_DISKS = ['cpm_sys.kdi', 'trdos504.kdi'];
-  let sysDiskName = 'cpm_sys.kdi';
+  let sysDiskName = 'trdos504.kdi';            // TR-DOS 5.04 by default: 5.01 has many more bugs
   // disks opened from files, by the value of their list option; the Disk object is kept, so
   // choosing it again brings it back with everything written to it
   const userDisks = new Map();
+  const ownDos = () => sysDiskName === 'trdos504.kdi' ? 'kvu504' : 'kvu';  // value in the TR-DOS list
   let commander = null;                          // Real Commander 2.6e, loaded when first needed
   // name is a built-in image, a userDisks key, or (with data) the name of an opened file
   const insert = async (drv, name, data) => {
@@ -33,7 +34,10 @@
     const user = userDisks.get(name);
     let disk = user && user.disk;
     const origName = user ? user.origName : name;
-    if (drv === 0 && SYS_DISKS.includes(name)) sysDiskName = name;
+    if (drv === 0 && SYS_DISKS.includes(name)) {
+      sysDiskName = name;                        // it also decides the TR-DOS version of «Байт-01»
+      if (m.model === 'byte01' && !m.beta) $('selDos').value = ownDos();
+    }
     if (!disk) {
       if (!data) data = await get('disks/' + name);
       else data = new Uint8Array(data);
@@ -69,6 +73,19 @@
   $('selA').onchange = () => insert(0, $('selA').value);
   $('selB').onchange = () => insert(1, $('selB').value);
   const DISK_FILE = /\.(kdi|trd|scl|img)$/i, ANY_FILE = /\.(kdi|trd|scl|img|tap|wav|sna|z80)$/i;
+  // A list to click on (the desktop app has no prompt()). Resolves to the index, or -1 if closed.
+  const choose = (title, names) => new Promise((done) => {
+    const box = $('chooser');
+    $('chooserTitle').textContent = title;
+    $('chooserList').replaceChildren(...names.map((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name; b.onclick = () => box.close(String(i));
+      return b;
+    }));
+    box.returnValue = '';
+    box.onclose = () => done(box.returnValue === '' ? -1 : Number(box.returnValue));
+    box.showModal();
+  });
   // The file to load out of a ZIP: the only suitable one, or the one the user picks.
   // Returns { name, buf }, or null if there is nothing to load.
   const unzip = async (zipName, buf, wanted) => {
@@ -78,9 +95,7 @@
       if (!found.length) { alert(zipName + ': no suitable files in the archive'); return null; }
       let pick = found[0];
       if (found.length > 1) {
-        const list = found.map((e, i) => `${i + 1}. ${e.name}`).join('\n');
-        const n = prompt(`${zipName} contains several files. Which one to open? Enter its number:\n${list}`, '1');
-        pick = found[Number(n) - 1];
+        pick = found[await choose(`${zipName} contains several files. Which one to open?`, found.map(e => e.name))];
         if (!pick) return null;
       }
       return { name: pick.name, buf: await pick.read() };
@@ -109,8 +124,9 @@
     const d = new Uint8Array(buf);
     if (/\.sna$/i.test(name)) {
       const need = Byte01.snapshotModel(d);      // a 128K snapshot switches the model if needed
-      if (need && m.model !== need) { $('selModel').value = need; await $('selModel').onchange(); }
-      if (need && m.model !== need) return;      // its ROMs are missing
+      const has = () => m.model === 'byte01' && m.port7ffd ? 'byte01p' : m.model;
+      if (need && has() !== need) { $('selModel').value = need; await $('selModel').onchange(); }
+      if (need && has() !== need) return;        // its ROMs are missing
       m.auto = null; m.loadSNA(d); scr.focus();
     }
     else if (/\.z80$/i.test(name)) m.loadZ80(d);
@@ -143,8 +159,8 @@
   let paused = false;
   $('bReset').onclick = () => { m.auto = null; m.reset(false); scr.focus(); };
   $('bBasic').onclick = () => { m.auto = null; m.reset(true); scr.focus(); };
-  // ---- model: «Байт» / «Байт» 128К / «Байт» 128К with the CPLD mod / «Байт-01» ----
-  // 'byte128p' is the 'byte128' machine plus the mod
+  // ---- model: «Байт» / «Байт» 128К / «Байт» 128К with the CPLD mod / «Байт-01» / «Байт-01» with #7FFD ----
+  // 'byte128p' is the 'byte128' machine plus the mod, 'byte01p' is 'byte01' plus port #7FFD
   let curSel = 'byte01';
   let byteRoms = null;
   let roms128 = null;
@@ -155,8 +171,8 @@
     const b01 = m.model === 'byte01';
     $('lTrdos').hidden = b01;                    // «Байт-01» always has a disk drive
     if (!b01) $('cTrdos').checked = trdosFor[m.model];
-    $('selDos').value = b01 ? dos01 : 'beta';
-    $('selDos').options[1].disabled = !b01;
+    $('selDos').value = !b01 || dos01 === 'beta' ? 'beta' : ownDos();
+    for (const o of $('selDos').options) o.disabled = !b01 && o.value !== 'beta';
     $('lDos').hidden = !b01 && !trdosFor[m.model];
     $('bTrdos').disabled = !b01 && !m.beta;
   };
@@ -164,7 +180,7 @@
   // empty; the standard TR-DOS can't read that disk, so take it out
   const fixSystemDisk = async () => {
     const own = m.model === 'byte01' && !m.beta, a = m.fdc.drives[0];
-    if (own && !a) { $('selA').value = 'cpm_sys.kdi'; await insert(0, 'cpm_sys.kdi'); }
+    if (own && !a) { $('selA').value = sysDiskName; await insert(0, sysDiskName); }
     else if (own && /\.trd$/i.test(a.name) && !SYS_DISKS.includes(a.name)) {
       // a TR-DOS disk is already in A: — load TR-DOS from the system disk, then put this one back
       const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
@@ -174,15 +190,17 @@
   };
   const HEAD = {
     byte01: ['Byte-01', 'BEMZ, 1992 · Z80 3.5 MHz · 128K RAM · disk controller (KVU) · data and ROMs: zxbyte.org'],
+    byte01p: ['Byte-01 + #7FFD', 'Byte-01 with the KVU and port #7FFD added: 128K paging and a shadow screen, as on the Spectrum 128'],
     byte: ['Byte', 'BEMZ, 1989–1996 · Z80 3.5 MHz · 48K RAM · Compatibility button · AY-3-8912 · data and ROMs: zxbyte.org'],
     byte128: ['Byte 128K', 'Byte with a 128K upgrade: port #7FFD · ZX Spectrum 128 ROM · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
     byte128p: ['Byte 128K + CPLD', 'Byte 128K with the CPLD mod: Pentagon switch — no contention, 71680 T-states per frame'],
   };
   $('selModel').onchange = async () => {
-    const sel = $('selModel').value, plis = sel === 'byte128p', model = plis ? 'byte128' : sel;
+    const sel = $('selModel').value, plis = sel === 'byte128p';
+    const model = plis ? 'byte128' : sel === 'byte01p' ? 'byte01' : sel;
     m.auto = null;
     if (model === 'byte128' && !roms128) {
-      const files = ['roms/byte128/128-0.rom', 'roms/byte128/128-1.rom', 'roms/byte128/trdos504t.rom'];
+      const files = ['roms/byte128/128p-0.rom', 'roms/byte128/128-1.rom', 'roms/byte128/trdos504t.rom'];
       const rs = await Promise.all(files.map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : null)));
       const miss = files.filter((f, i) => !rs[i] || rs[i].byteLength !== 16384);
       if (miss.length) {
@@ -196,6 +214,7 @@
       byteRoms = { rom, dd66, dd71, dos };
     }
     if (model !== 'byte01') m.trdosOn = trdosFor[model];
+    m.port7ffd = sel === 'byte01p';
     m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
     curSel = sel;
     await fixSystemDisk();
@@ -207,7 +226,7 @@
     $('cKvu').checked = b01; $('cKvu').disabled = !b01;
     $('bNmi').disabled = !b01; $('bBasic').disabled = b;
     showTrdos();
-    $('lA0').hidden = model !== 'byte128';
+    $('lA0').hidden = model !== 'byte128' && !m.port7ffd;
     $('bBasic').textContent = model === 'byte128' ? 'Reset to 48 BASIC' : 'Reset to BASIC';
     document.querySelector('header h1, h1').textContent = HEAD[sel][0];
     document.querySelector('header span').textContent = HEAD[sel][1];
@@ -241,6 +260,8 @@
   $('selStereo').onchange = () => { m.stereo = $('selStereo').value; $('rMix').disabled = m.stereo === 'mono'; scr.focus(); };
   $('rMix').oninput = () => { m.mix = $('rMix').value / 100; };        // heard while dragging
   $('rMix').onchange = () => scr.focus();                              // give the keyboard back
+  $('c60').onchange = () => { fps60 = $('c60').checked; fitScreen(); acc = 0; scr.focus(); };
+  $('cNoFlicker').onchange = () => { m.noFlicker = $('cNoFlicker').checked; scr.focus(); };
   $('cAy').onchange = () => { m.setAy($('cAy').checked); scr.focus(); };
   $('cSd').onchange = () => { m.setDac('soundDrive', $('cSd').checked); scr.focus(); };
   $('cCovox').onchange = () => { m.setDac('covox', $('cCovox').checked); scr.focus(); };
@@ -268,11 +289,22 @@
   }).catch(() => {});
   $('selDos').onchange = async () => {
     if (m.model !== 'byte01') return;            // the other models have only the standard one
-    dos01 = $('selDos').value;
+    const v = $('selDos').value;
+    dos01 = v === 'beta' ? 'beta' : 'kvu';
     if (dos01 === 'beta' && !m.dosRom) m.dosRom = await get('roms/byte128/trdos504t.rom');
     m.beta01 = dos01 === 'beta';
     m.auto = null; m.reset(false);
-    await fixSystemDisk(); showTrdos(); scr.focus();
+    if (dos01 === 'beta') await fixSystemDisk();
+    else {
+      // each own version lives on its own system disk: load TR-DOS from it right away; a disk of
+      // the user's in A: stays there
+      sysDiskName = v === 'kvu504' ? 'trdos504.kdi' : 'cpm_sys.kdi';
+      const a = m.fdc.drives[0], keep = a && !SYS_DISKS.includes(a.name) ? a : null;
+      if (!keep) { $('selA').value = sysDiskName; await insert(0, sysDiskName); }
+      const sys = keep ? new Disk(await get('disks/' + sysDiskName), sysDiskName) : m.fdc.drives[0];
+      m.bootTrdos(sys, keep || sys, () => { $('status').textContent = 'TR-DOS started (' + sys.name + ')'; scr.focus(); });
+    }
+    showTrdos(); scr.focus();
   };
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Resume' : 'Pause'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
@@ -286,6 +318,7 @@
   const HOLD = 3, queue = [], held = {}; // held[code] = { since, releaseAt }
   const JOY = { Numpad6: 1, Numpad4: 2, Numpad2: 4, Numpad8: 8, Numpad0: 16, NumpadEnter: 16 };
   window.addEventListener('keydown', (e) => {
+    if ($('chooser').open) return;               // the keys belong to the list
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (JOY[e.code]) { m.kempston |= JOY[e.code]; e.preventDefault(); return; }
     if (!BYTE_KEYMAP[e.code]) return;
@@ -322,11 +355,17 @@
   function resumeAudio() {
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      m.sampleRate = ac.sampleRate;
+      setRate();
     }
     if (ac.state === 'suspended') ac.resume();
   }
   document.addEventListener('mousedown', resumeAudio);
+  // «60 fps»: the machine itself is unchanged (same T-states per frame), it just runs faster, so
+  // each frame must give correspondingly fewer sound samples
+  let fps60 = false;
+  function setRate() {
+    if (ac) m.sampleRate = fps60 ? ac.sampleRate * 3500000 / (60 * m.frameT) : ac.sampleRate;
+  }
   const dc = [0, 0];
   m.audio = (buf) => {
     if (!ac || ac.state !== 'running' || turbo) return;
@@ -347,9 +386,11 @@
   let img, fb8, frameMs;
   function fitScreen() {   // the raster size and frame length change with the CPLD mod
     scr.width = m.W; scr.height = m.H; scr.style.aspectRatio = `${m.W} / ${m.H * 2}`;
+    scr.parentElement.style.setProperty('--ratio', m.W / (m.H * 2));
     img = ctx.createImageData(m.W, m.H);
     fb8 = new Uint8ClampedArray(m.fb.buffer);
-    frameMs = 1000 * m.frameT / 3500000;
+    frameMs = fps60 ? 1000 / 60 : 1000 * m.frameT / 3500000;
+    setRate();
   }
   fitScreen();
   let turbo = false, acc = 0, last = performance.now(), fpsCount = 0, fpsT = last, fps = 0;
@@ -379,7 +420,8 @@
         if (acc >= per) acc = 0;
         m.audio = au;
       } else if (turbo) { const t0 = performance.now(); while (performance.now() - t0 < 14) { pumpKeys(); m.runFrame(); fpsCount++; } acc = 0; }
-      else while (acc >= frameMs) {
+      // at 60 fps allow 2 ms of timer jitter, so that every refresh of the monitor gets one frame
+      else while (acc >= frameMs - (fps60 ? 2 : 0)) {
         // optional fast loading: while the tape runs, emulate N frames per real frame (sound of the
         // skipped frames is dropped, the machine itself still sees normal tape timing)
         const n = fastTape && m.tape && m.tape.playing ? tapeSpeed : 1;
@@ -387,7 +429,8 @@
         for (let k = 0; k < n; k++) { if (k < n - 1) m.audio = null; pumpKeys(); m.runFrame(); m.audio = au; fpsCount++; }
         acc -= frameMs;
       }
-      img.data.set(fb8); ctx.putImageData(img, 0, 0);
+      const pic = m.picture();
+      img.data.set(pic === m.fb ? fb8 : new Uint8ClampedArray(pic.buffer)); ctx.putImageData(img, 0, 0);
     } else acc = 0;
     if (m.tape) $('tapeProg').value = m.tape.progress;
     if (now - fpsT > 1000 && !m.auto) {
@@ -401,7 +444,7 @@
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false;
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false; $('cNoFlicker').checked = true; $('c60').checked = false;
   await $('selModel').onchange();
   if (m.beta) m.resetTrdos();
   last = performance.now();

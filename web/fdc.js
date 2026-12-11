@@ -94,17 +94,19 @@ class FDC {
     this.buf = null; this.pos = 0; this.mode = 0; // 0 idle,1 read,2 write,3 readaddr,4 writetrack
     this.busyUntil = 0; this.dir = 1; this.intrq = false; this.lastIndex = 0;
     this.multi = false;
+    this.missAt = 0;                 // a sector search that is going to fail: when it gives up
   }
   get disk() { return this.drives[this.drive]; }
   now() { return this.m.totalT(); }
   writeSys(v) { this.sys = v; this.drive = (v >> 3) & 1; this.side = (v >> 2) & 1; }
   // Beta Disk system register #FF (write): D0-D1 drive, D2 /RESET of ВГ93, D3 HLT, D4 /SIDE (0 = upper), D6 density
   writeBeta(v) {
-    if (!(v & 4) && (this.sys & 4)) { this.mode = 0; this.buf = null; this.busyUntil = 0; this.status = 0; this.intrq = false; }
+    if (!(v & 4) && (this.sys & 4)) { this.mode = 0; this.buf = null; this.busyUntil = 0; this.missAt = 0; this.status = 0; this.intrq = false; }
     this.sys = v; this.drive = v & 3; this.side = (v & 0x10) ? 0 : 1;
   }
   // Beta Disk #FF (read): D7 INTRQ, D6 DRQ of ВГ93
   readBeta() {
+    this.checkMiss();
     if (this.busyUntil && this.now() >= this.busyUntil) {
       this.busyUntil = 0;
       if (this.mode) this.status |= 0x02; else { this.status &= ~1; this.intrq = true; }
@@ -159,6 +161,7 @@ class FDC {
     }
   }
   readStatus() {
+    this.checkMiss();
     this.intrq = false;
     let s = this.status;
     const d = this.disk;
@@ -178,11 +181,16 @@ class FDC {
     }
     return s & 0xff;
   }
-  finish(st) { this.status = st; this.mode = 0; this.buf = null; this.intrq = true; this.busyUntil = 0; }
+  finish(st) { this.status = st; this.mode = 0; this.buf = null; this.intrq = true; this.busyUntil = 0; this.missAt = 0; }
+  // The sector is not on the disk: the ВГ93 stays BUSY while the disk turns and only then reports
+  // RECORD NOT FOUND. TR-DOS waits to see BUSY first and hangs if the error comes at once
+  miss() { this.status = 0x01; this.mode = 0; this.buf = null; this.missAt = this.now() + 700000; }
+  checkMiss() { if (this.missAt && this.now() >= this.missAt) this.finish(0x10); }
   command(v) {
     this.lastXfer = this.now();
     if ((v & 0xf0) === 0xd0) { // force interrupt
       const wasBusy = this.status & 1;
+      this.missAt = 0;
       this.mode = 0; this.buf = null; this.busyUntil = 0;
       this.type = 1;
       this.status = wasBusy ? (this.status & ~1) : 0;
@@ -192,6 +200,7 @@ class FDC {
     if (this.status & 1 && this.mode) return; // busy
     this.intrq = false; // writing a command clears INTRQ
     this.cmd = v;
+    this.missAt = 0;
     const d = this.disk;
     if (!(v & 0x80)) { // type I
       this.type = 1;
@@ -225,7 +234,7 @@ class FDC {
     switch (v >> 5) {
       case 4: case 5: { // read sector / write sector
         const off = d.offset(cyl, side, this.sector);
-        if (off < 0 || this.track !== cyl) { this.status = 0x10; this.intrq = true; return; }
+        if (off < 0 || this.track !== cyl) { this.miss(); return; }
         if ((v >> 5) === 4) {
           this.buf = d.data.subarray(off, off + d.ssize); this.mode = 1;
         } else {
@@ -280,6 +289,7 @@ class FDC {
     this.finish(0);
   }
   tick() {
+    this.checkMiss();
     if (this.mode === 4 && this.now() >= this.wtEnd) this.finish(0);
   }
 }
