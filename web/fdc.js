@@ -26,14 +26,14 @@ class Disk {
   // SCL (TR-DOS file archive) -> 640K TRD image: catalogue on track 0, files from track 1 sector 0
   static sclToTrd(scl) {
     const sig = String.fromCharCode(...scl.subarray(0, 8));
-    if (sig !== 'SINCLAIR') throw new Error('не SCL-файл (нет подписи SINCLAIR)');
+    if (sig !== 'SINCLAIR') throw new Error('not an SCL file (no SINCLAIR signature)');
     const n = scl[8];
-    if (n > 128) throw new Error('в SCL больше 128 файлов');
+    if (n > 128) throw new Error('more than 128 files in the SCL');
     const trd = new Uint8Array(655360);
     let data = 9 + n * 14, sec = 16;              // absolute sector number (16 = track 1, sector 0)
     for (let i = 0; i < n; i++) {
       const h = scl.subarray(9 + i * 14, 9 + i * 14 + 14), len = h[13] * 256;
-      if (sec + h[13] > 2560) throw new Error('файлы не помещаются на диск 640К');
+      if (sec + h[13] > 2560) throw new Error('the files do not fit on a 640K disk');
       const e = i * 16;
       trd.set(h, e);                              // name(8) type(1) start(2) length(2) sectors(1)
       trd[e + 14] = sec & 15; trd[e + 15] = sec >> 4;

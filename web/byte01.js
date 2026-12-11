@@ -129,6 +129,7 @@ class Byte01 {
     this.compat = false;           // кнопка «Совмест.» («Байт»)
     this.gate1f = false;           // DD29.2: set by reading port #1F, cleared by reset
     this.p7ffd = 0;                // «Байт» 128К: memory port #7FFD
+    this.pagingA0 = true;          // its decoder also checks A0 (off: only A15 and A1, as real hardware)
     this.dosActive = false;        // Beta Disk: shadow TR-DOS ROM paged in
     this.trdosOn = true;           // «Байт», «Байт» 128К: the Beta Disk controller is installed
     this.beta01 = false;           // «Байт-01»: standard Beta Disk instead of its own TR-DOS (КВУ)
@@ -500,7 +501,10 @@ class Byte01 {
     const dac = this.dacPort(p);
     if (dac >= 0) { this.beepLog.push([this.cpu.tstates, 'dac', dac, v]); return; }
     if (this.model === 'byte128') {
-      if ((port & 0x8002) === 0) { // #7FFD
+      // #7FFD: A15=0, A1=0, and with «pagingA0» also A0=1. Without A0 the even ports of the border
+      // switch memory too (OUT (#00),A in old 48K games) and such games crash; some programs, though,
+      // page through even ports like #FC and need the loose decoding
+      if ((port & 0x8002) === 0 && (!this.pagingA0 || (port & 1))) {
         if (!(this.p7ffd & 0x20)) {
           if ((v ^ this.p7ffd) & 8) this.renderTo(this.cpu.tstates);
           this.p7ffd = v; this.mapMem();
@@ -744,7 +748,7 @@ class Tape {
   static fromWav(data, name) {
     const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const tag = (o) => String.fromCharCode(data[o], data[o + 1], data[o + 2], data[o + 3]);
-    if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('не WAV-файл');
+    if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('not a WAV file');
     let fmt = null, off = 12, pcm = null;
     while (off + 8 <= data.length) {
       const id = tag(off), len = dv.getUint32(off + 4, true), body = off + 8;
@@ -752,7 +756,7 @@ class Tape {
       else if (id === 'data') pcm = [body, Math.min(len, data.length - body)];
       off = body + len + (len & 1);
     }
-    if (!fmt || !pcm) throw new Error('в WAV нет fmt/data');
+    if (!fmt || !pcm) throw new Error('the WAV has no fmt/data');
     const bps = fmt.bits >> 3, frame = bps * fmt.ch, n = Math.floor(pcm[1] / frame);
     const isFloat = fmt.code === 3;
     const sample = (o) => {
@@ -781,7 +785,7 @@ class Tape {
     const t = Object.create(Tape.prototype);
     t.name = name; t.blocks = []; t.edges = Float64Array.from(edges); t.length = n * tPer;
     t.playing = false; t.pos = 0; t.startT = 0; t.autoStart = true;
-    t.wavInfo = `${fmt.rate} Гц, ${fmt.bits} бит, ${(n / fmt.rate).toFixed(1)} с`;
+    t.wavInfo = `${fmt.rate} Hz, ${fmt.bits} bit, ${(n / fmt.rate).toFixed(1)} s`;
     return t;
   }
   play(T) { if (!this.playing) { this.playing = true; this.startT = T - (this.pos > 0 ? this.edges[this.pos - 1] : 0); } }

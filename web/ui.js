@@ -8,14 +8,14 @@
   window.machine = m;
 
   const DISKS = [
-    ['', '— пусто —'],
-    ['cpm_sys.kdi', 'Системный диск CP/M + TR-DOS 5.01'],
-    ['trdos504.kdi', 'Системный диск с TR-DOS 5.04'],
-    ['cpm_games1.kdi', 'Игры для CP/M №1'],
-    ['cpm_games2.kdi', 'Игры для CP/M №2'],
-    ['biblio.kdi', 'Программа «Библиотека»'],
+    ['', '— empty —'],
+    ['cpm_sys.kdi', 'CP/M system disk + TR-DOS 5.01'],
+    ['trdos504.kdi', 'System disk with TR-DOS 5.04'],
+    ['cpm_games1.kdi', 'CP/M games #1'],
+    ['cpm_games2.kdi', 'CP/M games #2'],
+    ['biblio.kdi', 'Library program'],
     ['wordstar.kdi', 'Wordstar'],
-    ['byte01.trd', 'TR-DOS: программы для Байт-01 (TRD)'],
+    ['byte01.trd', 'TR-DOS: Byte-01 programs (TRD)'],
   ];
   for (const sel of [$('selA'), $('selB')]) for (const [v, t] of DISKS) sel.add(new Option(t, v));
 
@@ -53,7 +53,7 @@
     if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.beta) m.resetTrdos();
     if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte01' && !m.beta) {
       const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
-      m.bootTrdos(sys, disk, () => { $('status').textContent = 'TR-DOS запущен (' + sysDiskName + '), диск ' + disk.name + ' в A:'; scr.focus(); });
+      m.bootTrdos(sys, disk, () => { $('status').textContent = 'TR-DOS started (' + sysDiskName + '), disk ' + disk.name + ' in A:'; scr.focus(); });
     }
     return disk;
   };
@@ -75,11 +75,11 @@
     try {
       const found = zipEntries(new Uint8Array(buf)).filter(e => wanted.test(e.name))
         .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
-      if (!found.length) { alert(zipName + ': в архиве нет подходящих файлов'); return null; }
+      if (!found.length) { alert(zipName + ': no suitable files in the archive'); return null; }
       let pick = found[0];
       if (found.length > 1) {
         const list = found.map((e, i) => `${i + 1}. ${e.name}`).join('\n');
-        const n = prompt(`В архиве ${zipName} несколько файлов. Какой открыть? Введите номер:\n${list}`, '1');
+        const n = prompt(`${zipName} contains several files. Which one to open? Enter its number:\n${list}`, '1');
         pick = found[Number(n) - 1];
         if (!pick) return null;
       }
@@ -114,7 +114,7 @@
       m.auto = null; m.loadSNA(d); scr.focus();
     }
     else if (/\.z80$/i.test(name)) m.loadZ80(d);
-    else if (/\.tap$/i.test(name)) { m.tape = new Tape(d, name); $('tapeName').textContent = name + ' — блоков: ' + m.tape.blocks.length; }
+    else if (/\.tap$/i.test(name)) { m.tape = new Tape(d, name); $('tapeName').textContent = name + ' — blocks: ' + m.tape.blocks.length; }
     else if (/\.wav$/i.test(name)) {
       try { m.tape = Tape.fromWav(d, name); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
       catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
@@ -168,15 +168,15 @@
     else if (own && /\.trd$/i.test(a.name) && !SYS_DISKS.includes(a.name)) {
       // a TR-DOS disk is already in A: — load TR-DOS from the system disk, then put this one back
       const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
-      m.bootTrdos(sys, a, () => { $('status').textContent = 'TR-DOS запущен (' + sys.name + '), в A: ' + a.name; scr.focus(); });
+      m.bootTrdos(sys, a, () => { $('status').textContent = 'TR-DOS started (' + sys.name + '), in A: ' + a.name; scr.focus(); });
     }
     else if (!own && a && SYS_DISKS.includes(a.name)) { $('selA').value = ''; await insert(0, ''); }
   };
   const HEAD = {
-    byte01: ['ПЭВМ «Байт-01»', 'БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org'],
-    byte: ['ПЭВМ «Байт»', 'БЭМЗ, 1989–1996 · Z80 3.5 МГц · 48К ОЗУ · кнопка «Совмест.» · AY-3-8912 · данные и ПЗУ: zxbyte.org'],
-    byte128: ['ПЭВМ «Байт» 128К', '«Байт» с расширением 128К: порт #7FFD · ПЗУ ZX Spectrum 128 · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
-    byte128p: ['ПЭВМ «Байт» 128К + ПЛИС', '«Байт» 128К с переделкой на ПЛИС: тумблер «Пентагон» — без торможения, кадр 71680 тактов'],
+    byte01: ['Byte-01', 'BEMZ, 1992 · Z80 3.5 MHz · 128K RAM · disk controller (KVU) · data and ROMs: zxbyte.org'],
+    byte: ['Byte', 'BEMZ, 1989–1996 · Z80 3.5 MHz · 48K RAM · Compatibility button · AY-3-8912 · data and ROMs: zxbyte.org'],
+    byte128: ['Byte 128K', 'Byte with a 128K upgrade: port #7FFD · ZX Spectrum 128 ROM · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
+    byte128p: ['Byte 128K + CPLD', 'Byte 128K with the CPLD mod: Pentagon switch — no contention, 71680 T-states per frame'],
   };
   $('selModel').onchange = async () => {
     const sel = $('selModel').value, plis = sel === 'byte128p', model = plis ? 'byte128' : sel;
@@ -186,7 +186,7 @@
       const rs = await Promise.all(files.map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : null)));
       const miss = files.filter((f, i) => !rs[i] || rs[i].byteLength !== 16384);
       if (miss.length) {
-        alert('Для «Байт» 128К нужны ПЗУ (по 16 КБ):\n' + miss.join('\n'));
+        alert('Byte 128K needs these ROMs (16 KB each):\n' + miss.join('\n'));
         $('selModel').value = curSel; return;
       }
       roms128 = { rom0: new Uint8Array(rs[0]), rom1: new Uint8Array(rs[1]), dos: new Uint8Array(rs[2]) };
@@ -207,7 +207,8 @@
     $('cKvu').checked = b01; $('cKvu').disabled = !b01;
     $('bNmi').disabled = !b01; $('bBasic').disabled = b;
     showTrdos();
-    $('bBasic').textContent = model === 'byte128' ? 'Сброс в Бейсик 48' : 'Сброс в Бейсик';
+    $('lA0').hidden = model !== 'byte128';
+    $('bBasic').textContent = model === 'byte128' ? 'Reset to 48 BASIC' : 'Reset to BASIC';
     document.querySelector('header h1, h1').textContent = HEAD[sel][0];
     document.querySelector('header span').textContent = HEAD[sel][1];
     scr.focus();
@@ -216,7 +217,7 @@
     m.compat = $('cCompat').checked;        // latching button, effective at once
     if (m.compat && m.model !== 'byte') {   // only «Байт» has it
       $('selModel').value = 'byte'; await $('selModel').onchange();
-      m.compat = true; $('status').textContent = '«Совмест.» есть только у «Байта» — модель переключена на «Байт»';
+      m.compat = true; $('status').textContent = 'Only the Byte has the Compatibility button — model switched to Byte';
     }
     scr.focus();
   };
@@ -228,7 +229,7 @@
     // TR-DOS comes from the last chosen system disk
     const sys = a && SYS_DISKS.includes(a.name) ? a : new Disk(await get('disks/' + sysDiskName), sysDiskName);
     const cur = a || sys;
-    m.bootTrdos(sys, cur, () => { $('status').textContent = 'TR-DOS запущен (' + sys.name + '), в A: ' + cur.name; scr.focus(); });
+    m.bootTrdos(sys, cur, () => { $('status').textContent = 'TR-DOS started (' + sys.name + '), in A: ' + cur.name; scr.focus(); });
     scr.focus();
   };
   $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
@@ -236,6 +237,7 @@
     trdosFor[m.model] = m.trdosOn = $('cTrdos').checked;
     m.auto = null; m.reset(false); showTrdos(); scr.focus();
   };
+  $('cA0').onchange = () => { m.pagingA0 = $('cA0').checked; scr.focus(); };
   $('cAy').onchange = () => { m.setAy($('cAy').checked); scr.focus(); };
   $('cSd').onchange = () => { m.setDac('soundDrive', $('cSd').checked); scr.focus(); };
   $('cCovox').onchange = () => { m.setDac('covox', $('cCovox').checked); scr.focus(); };
@@ -252,7 +254,7 @@
     let file = { name: f.name, buf: await f.arrayBuffer() };
     if (/\.zip$/i.test(file.name)) file = await unzip(file.name, file.buf, /./);
     if (!file) return;
-    if (file.buf.byteLength !== 32768) { alert(file.name + ': прошивка General Sound должна быть ровно 32 КБ'); return; }
+    if (file.buf.byteLength !== 32768) { alert(file.name + ': General Sound firmware must be exactly 32 KB'); return; }
     gsRom = new Uint8Array(file.buf);
     setGs(true); m.reset(false); scr.focus();
   };
@@ -269,7 +271,7 @@
     m.auto = null; m.reset(false);
     await fixSystemDisk(); showTrdos(); scr.focus();
   };
-  $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Пуск' : 'Пауза'; };
+  $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Resume' : 'Pause'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
   $('cPlis').onchange = () => { m.auto = null; m.setPlis($('cPlis').checked); fitScreen(); scr.focus(); };
   $('cKvu').onchange = () => { m.kvu = $('cKvu').checked && m.model === 'byte01'; };
@@ -363,7 +365,7 @@
         const t0 = performance.now(), au = m.audio; m.audio = null;
         while (m.auto && performance.now() - t0 < 30) { m.runFrame(); fpsCount++; }
         m.audio = au; acc = 0;
-        if (m.auto) $('status').textContent = `Загружаю TR-DOS с системного диска… ${Math.round(100 * m.auto.f / m.auto.end)}%`;
+        if (m.auto) $('status').textContent = `Loading TR-DOS from the system disk… ${Math.round(100 * m.auto.f / m.auto.end)}%`;
       } else if (ff) {
         const per = frameMs / ffSpeed, au = m.audio, t0 = performance.now();
         m.audio = null;
@@ -385,16 +387,16 @@
     if (m.tape) $('tapeProg').value = m.tape.progress;
     if (now - fpsT > 1000 && !m.auto) {
       fps = fpsCount * 1000 / (now - fpsT); fpsCount = 0; fpsT = now;
-      const tapeSt = m.tape && m.tape.playing ? ` · лента ${fastTape ? '×' + tapeSpeed : '×1'}` : '';
-      $('status').textContent = `кадров/с: ${fps.toFixed(1)}${tapeSt} (норма ${m.info.hz}) · кадр ${m.info.frameT}T = ${m.info.frameLines}×${m.info.lineT}T · ` +
-        `конфиг #${m.config.toString(16).padStart(2, '0').toUpperCase()} · экран ${m.screenMode & 0x80 ? '512×192' : '256×192'} · PC #${m.cpu.pc.toString(16).toUpperCase()}`;
+      const tapeSt = m.tape && m.tape.playing ? ` · tape ${fastTape ? '×' + tapeSpeed : '×1'}` : '';
+      $('status').textContent = `fps: ${fps.toFixed(1)}${tapeSt} (normal ${m.info.hz}) · frame ${m.info.frameT}T = ${m.info.frameLines}×${m.info.lineT}T · ` +
+        `config #${m.config.toString(16).padStart(2, '0').toUpperCase()} · screen ${m.screenMode & 0x80 ? '512×192' : '256×192'} · PC #${m.cpu.pc.toString(16).toUpperCase()}`;
     }
     requestAnimationFrame(loop);
   }
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true;
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true;
   await $('selModel').onchange();
   if (m.beta) m.resetTrdos();
   last = performance.now();

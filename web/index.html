@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Эмулятор ПЭВМ «Байт-01»</title>
+<title>Byte-01 computer emulator</title>
 <style>
   :root { --bg:#1b1d22; --panel:#262a31; --fg:#e6e6e6; --mut:#9aa3ad; --acc:#e0a33a; }
   * { box-sizing: border-box; }
@@ -29,80 +29,83 @@
 </style>
 </head>
 <body>
-<header><h1>ПЭВМ «Байт-01»</h1><span>БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org</span></header>
+<header><h1>Byte-01</h1><span>BEMZ, 1992 · Z80 3.5 MHz · 128K RAM · disk controller (KVU) · data and ROMs: zxbyte.org</span></header>
 <main>
   <div id="screenWrap"><canvas id="scr" width="640" height="240" tabindex="0"></canvas></div>
   <aside>
     <div class="box">
-      <h3>Питание</h3>
-      <div class="row">Модель: <select id="selModel"><option value="byte">«Байт» 48К, оригинал</option><option value="byte128">«Байт» 128К, расширенная память</option><option value="byte128p" selected>«Байт» 128К + наша ПЛИС</option><option value="byte01">«Байт-01» (128К, КВУ)</option></select>
-</div>
-      <div class="row">
-        <button id="bReset" title="Сброс: загрузка системы с дискеты">Сброс</button>
-        <button id="bBasic" title="Сброс с нажатыми «ЫВА» — сразу в Бейсик">Сброс в Бейсик</button>
-        <button id="bTrdos" title="Сброс с загрузкой TR-DOS 5.01 с системного диска; диск, стоящий в A:, остаётся в A:">Сброс в TR-DOS</button>
-        <button id="bNmi" title="Кнопка «Прер.» на адаптере (NMI)">Прер.</button>
-        <button id="bPause">Пауза</button>
-      </div>
-      <div class="row">
-        <label><input type="checkbox" id="cSound" checked> Звук</label>
-        <label title="Кнопка «Совмест.» «Байта»: подменяет части ПЗУ кодом из DD71 (РТ7) по карте DD66 (РТ5), после чтения порта #1F. На «Байт-01» её нет — включение переключает модель на «Байт»"><input type="checkbox" id="cCompat"> Совмест.</label>
-        <label><input type="checkbox" id="cTurbo"> Турбо</label>
-        <label id="lPlis" hidden title="Тумблер переделки с ПЛИС. Включён: без торможения, кадр 71680 тактов, как у «Пентагона». Выключен: как обычный «Байт». Переключение сбрасывает компьютер"><input type="checkbox" id="cPlis" checked> Тумблер «Пентагон»</label>
-        <label><input type="checkbox" id="cKvu" checked> КВУ подключено</label>
-      </div>
-      <div class="row">
-        <label id="lTrdos" title="Контроллер дисковода с TR-DOS 5.04T. Переключение сбрасывает компьютер"><input type="checkbox" id="cTrdos" checked> TR-DOS (дисковод)</label>
-        <label title="Музыкальный сопроцессор"><input type="checkbox" id="cAy" checked> AY-3-8910/8912</label>
-        <label title="Четыре канала цифрового звука, порты #0F, #1F, #4F, #5F"><input type="checkbox" id="cSd" checked> SounDrive</label>
-        <label title="Цифровой звук через порт принтера, порт #FB"><input type="checkbox" id="cCovox" checked> LPT-Covox</label>
-        <label title="Звуковая плата со своим процессором, порты #B3 и #BB. Нужен файл её прошивки (32 КБ)"><input type="checkbox" id="cGs"> General Sound</label>
-        <input type="file" id="fGs" accept=".rom,.bin,.zip" hidden>
-      </div>
-      <div class="row" id="lDos" title="Стандартный — как на ZX Spectrum. «Байт-01» — свой TR-DOS с системного диска и свои порты; для него нужна память «Байт-01», поэтому на других моделях его нет">Какой TR-DOS:
-        <select id="selDos"><option value="beta">стандартный (Beta Disk)</option><option value="kvu">«Байт-01» (свои порты)</option></select>
-      </div>
-      <div class="row">
-        <button id="bFF" title="Перемотка вперёд без звука; повторное нажатие — обычная скорость">⏩ Перемотка</button>
-        <select id="selFF"><option value="5">×5 — 250 кадров/с</option><option value="10" selected>×10 — 500 кадров/с</option><option value="20">×20 — 1000 кадров/с</option></select>
-      </div>
-    </div>
-    <div class="box">
-      <h3>Дисковод</h3>
-      <div class="row">A: <select id="selA"></select> <label class="file">Файл…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
-      <div class="row">B: <select id="selB"></select> <label class="file">Файл…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
-      <div class="row"><label><input type="checkbox" id="cAutoTrdos" checked> TRD/SCL в A: — сразу запускать TR-DOS</label></div>
-      <div class="row"><button id="bSaveA">Сохранить A:</button><span class="mut">KDI: 5×1024, 2×80 (CP/M «Байт-01»)</span></div>
-    </div>
-    <div class="box">
-      <h3>Магнитофон / снимки</h3>
-      <div class="row"><label class="file">Открыть TAP/WAV/SNA/Z80/ZIP…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80,.zip"></label>
+      <h3>Open Content</h3>
+      <div class="row"><label class="file">Open TAP/WAV/SNA/Z80/ZIP…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80,.zip"></label>
         <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
-      <div class="row"><button id="bSaveSnap" title="Сохранить в файл .sna всю память и регистры. Загружается кнопкой «Открыть» или перетаскиванием">Сохранить снимок (SNA)</button></div>
-      <div class="row"><label><input type="checkbox" id="cFastTape"> Ускорять загрузку</label>
+      <div class="row"><button id="bSaveSnap" title="Save all memory and registers to an .sna file. Load it with the Open button or by dragging it here">Save snapshot (SNA)</button></div>
+      <div class="row"><label><input type="checkbox" id="cFastTape"> Fast tape loading</label>
         <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></div>
       <progress id="tapeProg" max="1" value="0"></progress>
-      <div class="mut" id="tapeName">Кассета не вставлена. Лента запускается сама при LOAD.</div>
+      <div class="mut" id="tapeName">No tape inserted. The tape starts by itself on LOAD.</div>
     </div>
     <div class="box">
-      <h3>Клавиатура</h3>
+      <h3>Machine</h3>
+      <div class="row">Model: <select id="selModel"><option value="byte">Byte 48K, original</option><option value="byte128">Byte 128K, extended memory</option><option value="byte128p" selected>Byte 128K + our CPLD</option><option value="byte01">Byte-01 (128K, KVU)</option></select>
+</div>
+      <div class="row">
+        <button id="bReset" title="Reset: boot the system from the floppy">Reset</button>
+        <button id="bBasic" title="Reset straight into BASIC">Reset to BASIC</button>
+        <button id="bTrdos" title="Reset into TR-DOS; the disk in A: stays in A:">Reset to TR-DOS</button>
+        <button id="bNmi" title="The interrupt button on the adapter (NMI)">NMI</button>
+        <button id="bPause">Pause</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="cSound" checked> Sound</label>
+        <label title="The Compatibility button of the Byte: replaces parts of the ROM with code from DD71 using the DD66 map, after port #1F is read. Byte-01 has no such button, so turning it on switches the model to Byte"><input type="checkbox" id="cCompat"> Compat.</label>
+        <label><input type="checkbox" id="cTurbo"> Turbo</label>
+        <label id="lPlis" hidden title="Switch of the CPLD mod. On: no memory contention, 71680 T-states per frame, like the Pentagon. Off: like an ordinary Byte. Switching resets the computer"><input type="checkbox" id="cPlis" checked> Pentagon switch</label>
+        <label><input type="checkbox" id="cKvu" checked> KVU connected</label>
+      </div>
+      <div class="row">
+        <label id="lTrdos" title="Disk drive controller with TR-DOS 5.04T. Switching resets the computer"><input type="checkbox" id="cTrdos" checked> TR-DOS (disk drive)</label>
+        <label title="Sound chip"><input type="checkbox" id="cAy" checked> AY-3-8910/8912</label>
+        <label title="Four channels of digital sound, ports #0F, #1F, #4F, #5F"><input type="checkbox" id="cSd" checked> SounDrive</label>
+        <label title="Digital sound through the printer port, port #FB"><input type="checkbox" id="cCovox" checked> LPT-Covox</label>
+        <label title="Sound card with its own processor, ports #B3 and #BB. Needs its firmware file (32 KB)"><input type="checkbox" id="cGs"> General Sound</label>
+        <input type="file" id="fGs" accept=".rom,.bin,.zip" hidden>
+      </div>
+      <div class="row" id="lA0" title="Port #7FFD of the 128K models. On: A15=0, A1=0 and A0=1, so 48K games that write the border through port #00 do not crash. Off: only A15 and A1, like the real hardware, for programs that switch memory through even ports such as #FC">
+        <label><input type="checkbox" id="cA0" checked> Strict memory port (check A0)</label>
+      </div>
+      <div class="row" id="lDos" title="Standard: as on the ZX Spectrum. Byte-01: its own TR-DOS from the system disk and its own ports; it needs the Byte-01 memory, so other models do not have it">TR-DOS type:
+        <select id="selDos"><option value="beta">standard (Beta Disk)</option><option value="kvu">Byte-01 (own ports)</option></select>
+      </div>
+      <div class="row">
+        <button id="bFF" title="Run fast without sound; press again for normal speed">⏩ Fast forward</button>
+        <select id="selFF"><option value="5">×5 — 250 fps</option><option value="10" selected>×10 — 500 fps</option><option value="20">×20 — 1000 fps</option></select>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Disk drives</h3>
+      <div class="row">A: <select id="selA"></select> <label class="file">File…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
+      <div class="row">B: <select id="selB"></select> <label class="file">File…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
+      <div class="row"><label><input type="checkbox" id="cAutoTrdos" checked> TRD/SCL in A: start TR-DOS at once</label></div>
+      <div class="row"><button id="bSaveA">Save A:</button><span class="mut">KDI: 5×1024, 2×80 (Byte-01 CP/M)</span></div>
+    </div>
+    <div class="box">
+      <h3>Keyboard</h3>
       <table class="keys">
-        <tr><td>Shift</td><td>ПРОПИСНЫЕ (CS)</td></tr>
-        <tr><td>Ctrl</td><td>РЕГ1 (SS)</td></tr>
-        <tr><td>Tab</td><td>РЕГ1+ПРОПИСНЫЕ (расширенный режим)</td></tr>
-        <tr><td>Стрелки, Backspace</td><td>курсор, УДАЛЕНИЕ</td></tr>
-        <tr><td>Esc</td><td>ОСТАНОВ (CS+Space)</td></tr>
-        <tr><td>[ ] ; ' , .</td><td>Х(ПФ1) Ъ(ПФ2) Ж(ПФ3) Э(ПФ4) Б(ПФ5) Ю(ПФ6)</td></tr>
-        <tr><td>- = \</td><td>ЛАТ, ЛАТ/РУС, РУС</td></tr>
-        <tr><td>Insert Home End `</td><td>РЕД, ПОЗИТ, НЕГАТ, ГРАФ</td></tr>
-        <tr><td>Цифр. блок 8/2/4/6/0</td><td>Kempston-джойстик</td></tr>
+        <tr><td>Shift</td><td>Caps Shift</td></tr>
+        <tr><td>Ctrl</td><td>Symbol Shift</td></tr>
+        <tr><td>Tab</td><td>Symbol Shift + Caps Shift (extended mode)</td></tr>
+        <tr><td>Arrows, Backspace</td><td>cursor, delete</td></tr>
+        <tr><td>Esc</td><td>Break (CS+Space)</td></tr>
+        <tr><td>[ ] ; ' , .</td><td>Cyrillic Х Ъ Ж Э Б Ю (PF1–PF6)</td></tr>
+        <tr><td>- = \</td><td>Latin, Latin/Russian, Russian</td></tr>
+        <tr><td>Insert Home End `</td><td>Edit, true video, inverse video, graphics</td></tr>
+        <tr><td>Numpad 8/2/4/6/0</td><td>Kempston joystick</td></tr>
       </table>
-      <div class="mut" style="margin-top:6px">В CP/M меню выберите пункт цифрой. «Сброс в Бейсик» — без дискеты.</div>
+      <div class="mut" style="margin-top:6px">In the CP/M menu choose an item by its number. “Reset to BASIC” needs no floppy.</div>
     </div>
     <div class="box"><div id="status"></div></div>
   </aside>
 </main>
-<div id="drop">Отпустите файл: KDI/TRD/SCL → дисковод A, TAP/WAV/SNA/Z80 → магнитофон. Можно в ZIP</div>
+<div id="drop">Drop a file: KDI/TRD/SCL → drive A, TAP/WAV/SNA/Z80 → tape. ZIP works too</div>
 <script>
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
