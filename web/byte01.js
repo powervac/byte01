@@ -71,6 +71,7 @@ class AY {
   constructor(clock) { this.clock = clock; this.reset(); }
   reset() {
     this.r = new Uint8Array(16); this.sel = 0;
+    this.ch = [0, 0, 0];                 // output of channels A, B, C in the last sample
     this.tc = [0, 0, 0]; this.to = [0, 0, 0]; this.nc = 0; this.lfsr = 1; this.no = 0;
     this.ec = 0; this.ep = 0; this.ehold = false; this.eatt = 0; this.half = 0; this.frac = 0;
   }
@@ -93,7 +94,7 @@ class AY {
     const r = this.r;
     this.frac += this.clock / 8 / rate;
     let n = Math.floor(this.frac); this.frac -= n;
-    let acc = 0;
+    let a0 = 0, a1 = 0, a2 = 0;
     const cnt = n || 1;
     for (let k = 0; k < cnt; k++) {
       if (n) {
@@ -114,10 +115,13 @@ class AY {
       const mix = r[7];
       for (let c = 0; c < 3; c++) {
         const on = ((this.to[c] | (mix >> c)) & (this.no | (mix >> (c + 3))) & 1);
-        if (on) acc += AY_VOL[(r[8 + c] & 16) ? this.envVal() : (r[8 + c] & 15)];
+        if (!on) continue;
+        const v = AY_VOL[(r[8 + c] & 16) ? this.envVal() : (r[8 + c] & 15)];
+        if (c === 0) a0 += v; else if (c === 1) a1 += v; else a2 += v;
       }
     }
-    return acc / cnt;
+    this.ch[0] = a0 / cnt; this.ch[1] = a1 / cnt; this.ch[2] = a2 / cnt;
+    return (a0 + a1 + a2) / cnt;          // all three together
   }
 }
 
@@ -138,6 +142,8 @@ class Byte01 {
     this.covox = true;             // LPT Covox: one 8-bit DAC, port #FB
     this.dac = new Uint8Array(5).fill(128); // what the DACs hold: SounDrive A-D, Covox
     this.gs = null;                // General Sound card (gs.js), if installed
+    this.stereo = 'acb';           // 'acb' | 'abc' (AY: left, centre, right) | 'mono'
+    this.mix = 0.3;                // how much the sides are mixed: 0 = fully apart, 1 = mono
     this.ay = new AY(1750000);     // live registers (for reading back)
     this.aySynth = new AY(1750000); // sound generation, fed in time order from beepLog
     const dd10 = opts.lineProm, dd11 = opts.frameProm;
@@ -545,7 +551,7 @@ class Byte01 {
     const cpu = this.cpu, FT = this.frameT, IL = this.intLen;
     this.beepLog = [];
     this.beepStart = this.beeper;
-    if (this.gs) { this.gs.log.length = 0; this.gsStart = this.gs.level; }
+    if (this.gs) { this.gs.log.length = 0; this.gsStart = [this.gs.left, this.gs.right]; }
     this.pitStart = this.pit.ch.map(c => Object.assign({}, c));
     while (cpu.tstates < FT) {
       // /INT is sampled at the start of the last T-state of an instruction
@@ -585,11 +591,15 @@ class Byte01 {
     const FT = this.frameT;
     const n = Math.round(rate * FT / 3500000 + (this.audioFrac || 0));
     this.audioFrac = (rate * FT / 3500000 + (this.audioFrac || 0)) - n;
-    const out = new Float32Array(n);
+    const out = new Float32Array(n);      // left channel; the right one goes along as out.right
+    const right = out.right = new Float32Array(n);
+    // stereo: a «side» source is loud in its own ear and quiet in the other; mono: both ears the same
+    const mix = this.stereo === 'mono' ? 1 : this.mix, near = 2 - mix, far = mix;
+    const [ayL, ayC, ayR] = this.stereo === 'abc' ? [0, 1, 2] : [0, 2, 1];
     const log = this.beepLog;
     let li = 0, beep = this.beepStart;
     const gsLog = this.gs ? this.gs.log : [];
-    let gi = 0, gsLevel = this.gs ? this.gsStart || 0 : 0;
+    let gi = 0, [gsL, gsR] = (this.gs && this.gsStart) || [0, 0];
     const pit = this.pit;
     // replay PIT writes in time order (state is rebuilt from frame start)
     pit.ch.forEach((c, i) => Object.assign(c, this.pitStart[i]));
@@ -603,15 +613,21 @@ class Byte01 {
         if (e[1] === 'b') beep = e[2];
         else this.soundWrite(e);
       }
-      while (gi < gsLog.length && gsLog[gi][0] <= T) gsLevel = gsLog[gi++][1];
+      while (gi < gsLog.length && gsLog[gi][0] <= T) { gsL = gsLog[gi][1]; gsR = gsLog[gi][2]; gi++; }
+      // in the middle: speaker, ВИ53, Covox, tape
       let v = beep ? 0.35 : 0;
-      v += gsLevel * 0.9;
       for (let ch = 0; ch < 3; ch++) v += pit.level(ch, tickPerSample) * 0.15;
-      v += this.aySynth.sample(rate) * 0.25;
-      const d = this.dac;
-      v += (d[0] + d[1] + d[2] + d[3] - 512) / 128 * 0.15 + (d[4] - 128) / 128 * 0.4;
+      v += (this.dac[4] - 128) / 128 * 0.4;
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
-      out[i] = this.soundOn ? v : 0;
+      // AY: one channel on each side and one in the middle
+      this.aySynth.sample(rate);
+      const a = this.aySynth.ch, centre = a[ayC];
+      // SounDrive: A, B left, C, D right. General Sound: channels 1, 2 left, 3, 4 right
+      const d = this.dac, sdL = (d[0] + d[1] - 256) / 128 * 0.15, sdR = (d[2] + d[3] - 256) / 128 * 0.15;
+      const sideL = a[ayL] * 0.25 + sdL + gsL * 0.45, sideR = a[ayR] * 0.25 + sdR + gsR * 0.45;
+      const mid = v + centre * 0.25;
+      out[i] = this.soundOn ? mid + (sideL * near + sideR * far) : 0;
+      right[i] = this.soundOn ? mid + (sideL * far + sideR * near) : 0;
     }
     // writes that came after the last sample
     while (li < log.length) this.soundWrite(log[li++]);

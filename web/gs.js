@@ -12,7 +12,7 @@ class GeneralSound {
     this.cpu = new Z80(this);
     this.dac = new Uint8Array(4);
     this.vol = new Uint8Array(4);
-    this.log = [];                 // [Spectrum T-state within the frame, output level]
+    this.log = [];                 // [Spectrum T-state within the frame, left level, right level]
     this.reset();
   }
   reset() {
@@ -25,7 +25,7 @@ class GeneralSound {
     this.nextInt = INT_PERIOD;
     this.last = null;              // Spectrum time the card has been run up to
     this.budget = 0;
-    this.level = 0;
+    this.left = this.right = 0;
     this.log.length = 0;
   }
 
@@ -41,14 +41,15 @@ class GeneralSound {
       if (cpu.tstates >= this.nextInt && cpu.irq()) this.nextInt += INT_PERIOD * Math.ceil((cpu.tstates - this.nextInt + 1) / INT_PERIOD);
       else cpu.step();
       this.budget -= cpu.tstates - t0;
-      const v = this.output();
-      if (v !== this.level) { this.level = v; this.log.push([now - this.budget / RATIO - frameStart, v]); }
+      const l = this.output(0), r = this.output(2);
+      if (l !== this.left || r !== this.right) {
+        this.left = l; this.right = r;
+        this.log.push([now - this.budget / RATIO - frameStart, l, r]);
+      }
     }
   }
-  output() {                       // -1 .. 1
-    let s = 0;
-    for (let i = 0; i < 4; i++) s += (this.dac[i] - 128) * this.vol[i];
-    return s / (4 * 128 * 63);
+  output(i) {                      // one side, channels i and i + 1: -1 .. 1
+    return ((this.dac[i] - 128) * this.vol[i] + (this.dac[i + 1] - 128) * this.vol[i + 1]) / (2 * 128 * 63);
   }
 
   // ---- Spectrum side ----

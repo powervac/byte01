@@ -238,6 +238,9 @@
     m.auto = null; m.reset(false); showTrdos(); scr.focus();
   };
   $('cA0').onchange = () => { m.pagingA0 = $('cA0').checked; scr.focus(); };
+  $('selStereo').onchange = () => { m.stereo = $('selStereo').value; $('rMix').disabled = m.stereo === 'mono'; scr.focus(); };
+  $('rMix').oninput = () => { m.mix = $('rMix').value / 100; };        // heard while dragging
+  $('rMix').onchange = () => scr.focus();                              // give the keyboard back
   $('cAy').onchange = () => { m.setAy($('cAy').checked); scr.focus(); };
   $('cSd').onchange = () => { m.setDac('soundDrive', $('cSd').checked); scr.focus(); };
   $('cCovox').onchange = () => { m.setDac('covox', $('cCovox').checked); scr.focus(); };
@@ -324,12 +327,14 @@
     if (ac.state === 'suspended') ac.resume();
   }
   document.addEventListener('mousedown', resumeAudio);
-  let dc = 0;
+  const dc = [0, 0];
   m.audio = (buf) => {
     if (!ac || ac.state !== 'running' || turbo) return;
-    for (let i = 0; i < buf.length; i++) { dc += (buf[i] - dc) * 0.002; buf[i] -= dc; } // remove DC
-    const b = ac.createBuffer(1, buf.length, ac.sampleRate);
-    b.copyToChannel(buf, 0);
+    const b = ac.createBuffer(2, buf.length, ac.sampleRate);
+    [buf, buf.right].forEach((ch, n) => {
+      for (let i = 0; i < ch.length; i++) { dc[n] += (ch[i] - dc[n]) * 0.002; ch[i] -= dc[n]; } // remove DC
+      b.copyToChannel(ch, n);
+    });
     const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination);
     const now = ac.currentTime;
     if (audioT < now + 0.02 || audioT > now + 0.25) audioT = now + 0.06;
@@ -396,7 +401,7 @@
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true;
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false;
   await $('selModel').onchange();
   if (m.beta) m.resetTrdos();
   last = performance.now();

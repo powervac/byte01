@@ -69,6 +69,12 @@
         <label title="Sound card with its own processor, ports #B3 and #BB. Needs its firmware file (32 KB)"><input type="checkbox" id="cGs"> General Sound</label>
         <input type="file" id="fGs" accept=".rom,.bin,.zip" hidden>
       </div>
+      <div class="row" title="Where the channels are heard. ACB: AY channel A left, C in the middle, B right. ABC: A left, B in the middle, C right. SounDrive and General Sound have two channels on each side. Mono: everything in both ears">Sound:
+        <select id="selStereo"><option value="acb">stereo ACB</option><option value="abc">stereo ABC</option><option value="mono">mono</option></select>
+      </div>
+      <div class="row" title="Channel mixing. Left end: the left and right channels are fully apart. Right end: full mono">
+        <span>Separate</span><input type="range" id="rMix" min="0" max="100" value="30" style="flex:1"><span>Mono</span>
+      </div>
       <div class="row" id="lA0" title="Port #7FFD of the 128K models. On: A15=0, A1=0 and A0=1, so 48K games that write the border through port #00 do not crash. Off: only A15 and A1, like the real hardware, for programs that switch memory through even ports such as #FC">
         <label><input type="checkbox" id="cA0" checked> Strict memory port (check A0)</label>
       </div>
