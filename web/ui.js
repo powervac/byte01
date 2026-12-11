@@ -198,7 +198,6 @@
   $('selModel').onchange = async () => {
     const sel = $('selModel').value, plis = sel === 'byte128p';
     const model = plis ? 'byte128' : sel === 'byte01p' ? 'byte01' : sel;
-    m.auto = null;
     if (model === 'byte128' && !roms128) {
       const files = ['roms/byte128/128p-0.rom', 'roms/byte128/128-1.rom', 'roms/byte128/trdos504t.rom'];
       const rs = await Promise.all(files.map(u => fetch(u).then(r => r.ok ? r.arrayBuffer() : null)));
@@ -213,13 +212,19 @@
       const [rom, dd66, dd71, dos] = await Promise.all(['roms/byte/byte_dd72_dd73.rom', 'roms/byte/dd66_rt5.bin', 'roms/byte/dd71_rt7.bin', 'roms/byte128/trdos504t.rom'].map(get));
       byteRoms = { rom, dd66, dd71, dos };
     }
+    // the standard TR-DOS goes along to the new model, so that a program using it keeps working
+    if (m.beta) {
+      if (model !== 'byte01') trdosFor[model] = true;
+      else { dos01 = 'beta'; m.beta01 = true; }
+    }
     if (model !== 'byte01') m.trdosOn = trdosFor[model];
-    m.port7ffd = sel === 'byte01p';
-    m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
+    const why = m.switchModel(model, model === 'byte128' ? roms128 : byteRoms, sel === 'byte01p');
     curSel = sel;
-    await fixSystemDisk();
     $('lPlis').hidden = !plis;
     m.setPlis(plis && $('cPlis').checked);
+    if (why) m.auto = null;
+    // only a restarted machine boots from the system disk; the standard TR-DOS just ejects it
+    if (why || m.model !== 'byte01' || m.beta) await fixSystemDisk();
     fitScreen();
     const b = model === 'byte', b01 = model === 'byte01';
     if (!b) $('cCompat').checked = false; else m.compat = $('cCompat').checked;
@@ -230,6 +235,8 @@
     $('bBasic').textContent = model === 'byte128' ? 'Reset to 48 BASIC' : 'Reset to BASIC';
     document.querySelector('header h1, h1').textContent = HEAD[sel][0];
     document.querySelector('header span').textContent = HEAD[sel][1];
+    $('status').textContent = why ? 'The machine was reset: ' + why : 'Switched without a reset';
+    fpsT = performance.now(); fpsCount = 0;      // leave the message on for a second
     scr.focus();
   };
   $('cCompat').onchange = async () => {
@@ -252,15 +259,26 @@
     scr.focus();
   };
   $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
-  $('cTrdos').onchange = () => {                 // like plugging the board in: the machine restarts
+  $('cTrdos').onchange = () => {
     trdosFor[m.model] = m.trdosOn = $('cTrdos').checked;
-    m.auto = null; m.reset(false); showTrdos(); scr.focus();
+    // pulling the board out while its ROM is running leaves nothing to run: only then restart
+    if (!m.trdosOn && m.dosActive) { m.auto = null; m.reset(false); }
+    showTrdos(); scr.focus();
   };
   $('cA0').onchange = () => { m.pagingA0 = $('cA0').checked; scr.focus(); };
   $('selStereo').onchange = () => { m.stereo = $('selStereo').value; $('rMix').disabled = m.stereo === 'mono'; scr.focus(); };
   $('rMix').oninput = () => { m.mix = $('rMix').value / 100; };        // heard while dragging
   $('rMix').onchange = () => scr.focus();                              // give the keyboard back
   $('c60').onchange = () => { fps60 = $('c60').checked; fitScreen(); acc = 0; scr.focus(); };
+  // 50 means «as built»: the interrupt comes with the picture (50.08 or 48.83 times a second)
+  const setInt = () => {
+    const v = +$('rInt').value;
+    m.intHz = v === 50 ? 0 : v;
+    $('sInt').textContent = v === 50 ? '50 (normal)' : String(v);
+  };
+  $('rInt').oninput = setInt;                                          // works while dragging
+  $('rInt').onchange = () => scr.focus();                              // give the keyboard back
+  $('c1T').onchange = () => { m.oneT = $('c1T').checked; scr.focus(); };
   $('cNoFlicker').onchange = () => { m.noFlicker = $('cNoFlicker').checked; scr.focus(); };
   $('cAy').onchange = () => { m.setAy($('cAy').checked); scr.focus(); };
   $('cSd').onchange = () => { m.setDac('soundDrive', $('cSd').checked); scr.focus(); };
@@ -308,7 +326,7 @@
   };
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Resume' : 'Pause'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
-  $('cPlis').onchange = () => { m.auto = null; m.setPlis($('cPlis').checked); fitScreen(); scr.focus(); };
+  $('cPlis').onchange = () => { m.setPlis($('cPlis').checked); fitScreen(); scr.focus(); };
   $('cKvu').onchange = () => { m.kvu = $('cKvu').checked && m.model === 'byte01'; };
 
   // ---- keyboard ----
@@ -318,8 +336,13 @@
   const HOLD = 3, queue = [], held = {}; // held[code] = { since, releaseAt }
   const JOY = { Numpad6: 1, Numpad4: 2, Numpad2: 4, Numpad8: 8, Numpad0: 16, NumpadEnter: 16 };
   window.addEventListener('keydown', (e) => {
+    if (monitor.isOpen) return;                  // the monitor has its own keys
+    if (e.code === 'F10') { e.preventDefault(); monitor.open(); return; }
     if ($('chooser').open) return;               // the keys belong to the list
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    // Cmd shortcuts belong to the Mac, and it never reports the release of keys used with Cmd
+    if (e.metaKey) { releaseKeys(); return; }
+    checkModifiers(e);
     if (JOY[e.code]) { m.kempston |= JOY[e.code]; e.preventDefault(); return; }
     if (!BYTE_KEYMAP[e.code]) return;
     e.preventDefault();
@@ -327,6 +350,8 @@
     resumeAudio();
   });
   window.addEventListener('keyup', (e) => {
+    if (monitor.isOpen) return;
+    if (e.code.startsWith('Meta')) { releaseKeys(); return; }
     if (JOY[e.code]) { m.kempston &= ~JOY[e.code]; return; }
     if (!BYTE_KEYMAP[e.code]) return;
     e.preventDefault();
@@ -348,7 +373,17 @@
       queue.shift();
     }
   }
-  window.addEventListener('blur', () => { m.releaseAll(); m.kempston = 0; queue.length = 0; for (const c in held) delete held[c]; });
+  function releaseKeys() { m.releaseAll(); m.kempston = 0; queue.length = 0; for (const c in held) delete held[c]; }
+  // Every key and mouse event says whether Shift and Ctrl are down: if one of them is up but the
+  // machine still holds it, its release got lost (a system shortcut took it)
+  function checkModifiers(e) {
+    for (const [flag, name] of [['shiftKey', 'Shift'], ['ctrlKey', 'Control']]) {
+      if (e[flag] || (e.code && e.code.startsWith(name))) continue;
+      for (const c of [name + 'Left', name + 'Right']) if (held[c] && held[c].releaseAt === null) queue.push(['u', c]);
+    }
+  }
+  window.addEventListener('mousedown', checkModifiers);
+  window.addEventListener('blur', releaseKeys);
 
   // ---- audio ----
   let ac = null, audioT = 0;
@@ -360,11 +395,19 @@
     if (ac.state === 'suspended') ac.resume();
   }
   document.addEventListener('mousedown', resumeAudio);
+  // ---- shadow monitor: opened by the button or by itself when a breakpoint is hit ----
+  const monitor = createMonitor(m, {
+    onOpen: releaseKeys,
+    onClose: () => { acc = 0; last = performance.now(); scr.focus(); },
+  });
+  $('bMonitor').onclick = () => monitor.open();
   // «60 fps»: the machine itself is unchanged (same T-states per frame), it just runs faster, so
-  // each frame must give correspondingly fewer sound samples
+  // each frame must give correspondingly fewer sound samples; AY keeps its pitch (toneRate)
   let fps60 = false;
   function setRate() {
-    if (ac) m.sampleRate = fps60 ? ac.sampleRate * 3500000 / (60 * m.frameT) : ac.sampleRate;
+    if (!ac) return;
+    m.sampleRate = fps60 ? ac.sampleRate * 3500000 / (60 * m.frameT) : ac.sampleRate;
+    m.toneRate = ac.sampleRate;
   }
   const dc = [0, 0];
   m.audio = (buf) => {
@@ -432,6 +475,7 @@
       const pic = m.picture();
       img.data.set(pic === m.fb ? fb8 : new Uint8ClampedArray(pic.buffer)); ctx.putImageData(img, 0, 0);
     } else acc = 0;
+    if (m.brk && !monitor.isOpen) monitor.open();       // a breakpoint was hit
     if (m.tape) $('tapeProg').value = m.tape.progress;
     if (now - fpsT > 1000 && !m.auto) {
       fps = fpsCount * 1000 / (now - fpsT); fpsCount = 0; fpsT = now;
@@ -444,9 +488,9 @@
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false; $('cNoFlicker').checked = true; $('c60').checked = false;
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false; $('cNoFlicker').checked = true; $('c60').checked = false; $('c1T').checked = false; $('rInt').value = 50; setInt();
   await $('selModel').onchange();
-  if (m.beta) m.resetTrdos();
+  if (m.beta) m.resetTrdos(); else m.reset(false);     // at start-up there is nothing to keep
   last = performance.now();
   requestAnimationFrame(loop);
   scr.focus();

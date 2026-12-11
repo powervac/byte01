@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Видеопамять: «Байт» и «Пентагон»</title>
+<style>
+  :root { --bg:#15171c; --panel:#222630; --fg:#e8e8e8; --mut:#9aa3ad; --cpu:#f0a830; --vid:#3b82f6; --wait:#e5484d; --ok:#3fb950; --attr:#b072f0; --pix:#2dd4bf; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:14px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
+  h1 { font-size:19px; margin:0 0 4px; }
+  p.lead { margin:0 0 10px; color:var(--mut); max-width:900px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  button, select { background:#353b46; color:var(--fg); border:1px solid #4a515c; border-radius:5px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button.main { background:#6a4f1c; border-color:var(--cpu); min-width:110px; }
+  .wrap { display:flex; gap:12px; align-items:flex-start; }
+  .machines { flex:1; min-width:0; display:flex; flex-direction:column; gap:12px; }
+  .box { background:var(--panel); border-radius:8px; padding:10px 12px; }
+  .head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  .head h2 { font-size:16px; margin:0; }
+  .count { font-family:ui-monospace, monospace; font-size:13px; color:var(--mut); }
+  .count b { color:var(--fg); } .count .w { color:var(--wait); }
+  .scheme { display:grid; grid-template-columns:1fr 70px 1.2fr 70px 1fr; align-items:center; margin:10px 0 6px; text-align:center; }
+  .chip { border:2px solid #4a515c; border-radius:8px; padding:8px 4px; transition:all .12s; }
+  .chip small { display:block; color:var(--mut); font-size:11px; min-height:15px; }
+  .chip.cpuOn { border-color:var(--cpu); background:#f0a83026; }
+  .chip.vidOn { border-color:var(--vid); background:#3b82f626; }
+  .chip.stop  { border-color:var(--wait); background:#e5484d33; }
+  .wire { height:6px; background:#3a404a; position:relative; }
+  .wire.cpuOn { background:var(--cpu); } .wire.vidOn { background:var(--vid); }
+  .wire.stop::after { content:"✕"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:#fff; background:var(--wait); border-radius:50%; width:22px; height:22px; line-height:22px; font-size:13px; }
+  .say { min-height:60px; margin:4px 0 6px; }
+  canvas.tl { display:block; width:100%; height:176px; }
+  canvas.strip { display:block; width:100%; height:42px; }
+  .striptext { margin:10px 0 4px; font-size:13px; color:var(--mut); } .striptext b { color:var(--fg); }
+  aside { width:270px; flex:none; }
+  .prog { list-style:none; margin:0; padding:0; font-family:ui-monospace, monospace; font-size:13px; }
+  .prog li { display:flex; justify-content:space-between; gap:6px; padding:3px 6px; border-radius:4px; cursor:pointer; border:1px solid transparent; }
+  .prog li:hover { background:#2e3440; }
+  .prog li .m { white-space:nowrap; }
+  .prog li .n { color:var(--mut); font-size:12px; white-space:nowrap; }
+  .prog li.b { border-color:var(--wait); } .prog li.p { background:#3fb95030; }
+  .what { margin-top:10px; min-height:62px; font-size:13px; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--mut); margin-top:10px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-2px; }
+  @media (max-width:760px) { .wrap { flex-direction:column; } aside { width:100%; } }
+</style>
+</head>
+<body>
+<h1>Кто сейчас у видеопамяти: процессор или картинка?</h1>
+<p class="lead">Память с картинкой одна, а нужна она двоим. Оба компьютера выполняют одну и ту же программу. Один квадратик внизу — один такт процессора (0,29 мкс).</p>
+<div class="bar">
+  <button class="main" id="bPlay">⏸ Пауза</button>
+  <button id="bBack" title="Клавиша ←">◀ такт</button>
+  <button id="bStep" title="Клавиша →">такт ▶</button>
+  <button id="bAgain">⏮ Сначала</button>
+  <label>Скорость <input type="range" id="speed" min="1" max="30" value="4"> <span id="speedOut"></span></label>
+  <label>Программа лежит <select id="where"><option value="24576">в видеопамяти (#6000)</option><option value="32768">в верхней памяти (#8000)</option></select></label>
+</div>
+<div class="wrap">
+  <div class="machines" id="machines"></div>
+  <aside class="box">
+    <div class="count" style="display:flex;justify-content:space-between;gap:12px;margin:0 6px 4px"><span>команда</span><span>«Байт» / «Пент.»</span></div>
+    <ul class="prog" id="prog"></ul>
+    <div class="what" id="what"></div>
+  </aside>
+</div>
+<div class="legend">
+  <span><i style="background:var(--vid)"></i>память у картинки</span>
+  <span><i style="background:var(--attr)"></i>Ц5 — видео читает цвет знакоместа №5</span>
+  <span><i style="background:var(--pix)"></i>Т5 — видео читает его точки</span>
+  <span><i style="background:var(--cpu)"></i>память у процессора</span>
+  <span><i style="background:var(--wait)"></i>процессор остановлен и ждёт</span>
+  <span><i style="background:var(--ok)"></i>щель, в которую «Байт» пускает процессор</span>
+  <span>КМ — читает команду · ЧТ — чтение · ЗП — запись · РГ — обновление памяти · ВН — считает внутри · ПТ — порт</span>
+</div>
+<script>
+// Z80 CPU core, T-state accurate (documented + undocumented opcodes).
+// Every T-state whose first (high) half has /MREQ inactive goes through ts(addr): the machine
+// may stretch it (bus.wait(t, addr) returns extra T-states) — this is exactly the moment at which
+// the «Байт» clock gate (DD26.2/DD26.3) can freeze CLK high.
+//   memory read/write  : T1 = ts(addr), T2, T3
+//   opcode fetch (M1)  : T1 = ts(PC), T2, T3 = ts(IR) (refresh address), T4
+//   I/O                : 4 x ts(port)   (/MREQ stays high during the whole cycle)
+//   internal cycles    : ts(address left on the bus), patterns as in Fuse
+// bus: { read(a), write(a,v), in(port), out(port,v), wait(t,a) }
+(function (root) {
+'use strict';
+const SZ = new Uint8Array(256), SZP = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  let p = 1, x = i; for (let b = 0; b < 8; b++) { p ^= x & 1; x >>= 1; }
+  SZ[i] = (i & 0x80) | (i & 0x28) | (i === 0 ? 0x40 : 0);
+  SZP[i] = SZ[i] | (p ? 4 : 0);
+}
+const CF = 1, NF = 2, PF = 4, XF = 8, HF = 16, YF = 32, ZF = 64, SF = 128;
+
+class Z80 {
+  constructor(bus) { this.bus = bus; this.reset(); }
+  reset() {
+    this.a = 0xff; this.f = 0xff; this.b = this.c = this.d = this.e = this.h = this.l = 0;
+    this.a_ = this.f_ = this.b_ = this.c_ = this.d_ = this.e_ = this.h_ = this.l_ = 0;
+    this.ix = this.iy = 0xffff; this.sp = 0xffff; this.pc = 0; this.i = 0; this.r = 0;
+    this.iff1 = this.iff2 = 0; this.im = 0; this.halted = false; this.eiDelay = false;
+    this.tstates = 0;
+  }
+  get bc() { return (this.b << 8) | this.c; } set bc(v) { this.b = (v >> 8) & 255; this.c = v & 255; }
+  get de() { return (this.d << 8) | this.e; } set de(v) { this.d = (v >> 8) & 255; this.e = v & 255; }
+  get hl() { return (this.h << 8) | this.l; } set hl(v) { this.h = (v >> 8) & 255; this.l = v & 255; }
+  get af() { return (this.a << 8) | this.f; } set af(v) { this.a = (v >> 8) & 255; this.f = v & 255; }
+
+  // ---- bus cycles ----
+  ts(a) { this.tstates += this.bus.wait(this.tstates, a & 0xffff) + 1; }
+  internal(a, n) { for (let k = 0; k < n; k++) this.ts(a); }
+  get ir() { return (this.i << 8) | this.r; }
+  incR() { this.r = (this.r & 0x80) | ((this.r + 1) & 0x7f); }
+  rd(a) { a &= 0xffff; this.ts(a); this.tstates += 2; return this.bus.read(a); }
+  wr(a, v) { a &= 0xffff; this.ts(a); this.tstates += 2; this.bus.write(a, v & 0xff); }
+  fetch() {
+    const pc = this.pc;
+    this.ts(pc); this.tstates += 1;
+    const op = this.bus.read(pc);
+    this.pc = (pc + 1) & 0xffff;
+    this.ts(this.ir); this.tstates += 1; this.incR();
+    return op;
+  }
+  imm() { const v = this.rd(this.pc); this.pc = (this.pc + 1) & 0xffff; return v; }
+  imm16() { const l = this.imm(); return l | (this.imm() << 8); }
+  rd16(a) { const l = this.rd(a); return l | (this.rd(a + 1) << 8); }
+  wr16(a, v) { this.wr(a, v); this.wr(a + 1, v >> 8); }
+  push(v) { this.sp = (this.sp - 1) & 0xffff; this.wr(this.sp, v >> 8); this.sp = (this.sp - 1) & 0xffff; this.wr(this.sp, v); }
+  pop() { const l = this.rd(this.sp); this.sp = (this.sp + 1) & 0xffff; const h = this.rd(this.sp); this.sp = (this.sp + 1) & 0xffff; return l | (h << 8); }
+  ioIn(port) { this.ts(port); this.ts(port); this.ts(port); const v = this.bus.in(port); this.ts(port); return v; }
+  ioOut(port, v) { this.ts(port); this.ts(port); this.ts(port); this.bus.out(port, v); this.ts(port); }
+
+  // ---- ALU ----
+  add8(v, c) {
+    const a = this.a, r = a + v + c;
+    this.f = SZ[r & 255] | (r >> 8 & 1) | ((a ^ v ^ r) & HF) | (((a ^ ~v) & (a ^ r) & 0x80) >> 5);
+    this.a = r & 255;
+  }
+  sub8(v, c) {
+    const a = this.a, r = a - v - c;
+    this.f = SZ[r & 255] | (r >> 8 & 1) | NF | ((a ^ v ^ r) & HF) | (((a ^ v) & (a ^ r) & 0x80) >> 5);
+    this.a = r & 255;
+  }
+  cp8(v) {
+    const a = this.a, r = a - v;
+    this.f = (SZ[r & 255] & ~0x28) | (v & 0x28) | (r >> 8 & 1) | NF | ((a ^ v ^ r) & HF) | (((a ^ v) & (a ^ r) & 0x80) >> 5);
+  }
+  alu(op, v) {
+    switch (op) {
+      case 0: this.add8(v, 0); break; case 1: this.add8(v, this.f & 1); break;
+      case 2: this.sub8(v, 0); break; case 3: this.sub8(v, this.f & 1); break;
+      case 4: this.a &= v; this.f = SZP[this.a] | HF; break;
+      case 5: this.a = (this.a ^ v) & 255; this.f = SZP[this.a]; break;
+      case 6: this.a = (this.a | v) & 255; this.f = SZP[this.a]; break;
+      case 7: this.cp8(v); break;
+    }
+  }
+  inc8(v) { const r = (v + 1) & 255; this.f = (this.f & CF) | SZ[r] | (r === 0x80 ? PF : 0) | ((r & 15) === 0 ? HF : 0); return r; }
+  dec8(v) { const r = (v - 1) & 255; this.f = (this.f & CF) | SZ[r] | NF | (r === 0x7f ? PF : 0) | ((v & 15) === 0 ? HF : 0); return r; }
+  add16(a, b) {
+    const r = a + b;
+    this.f = (this.f & (SF | ZF | PF)) | ((r >> 16) & 1) | ((r >> 8) & 0x28) | (((a ^ b ^ r) >> 8) & HF);
+    return r & 0xffff;
+  }
+  adc16(b) {
+    const a = this.hl, c = this.f & 1, r = a + b + c;
+    this.f = ((r >> 8) & 0xa8) | ((r & 0xffff) === 0 ? ZF : 0) | ((r >> 16) & 1) | (((a ^ b ^ r) >> 8) & HF) | ((((a ^ ~b) & (a ^ r)) >> 13) & PF);
+    this.hl = r & 0xffff;
+  }
+  sbc16(b) {
+    const a = this.hl, c = this.f & 1, r = a - b - c;
+    this.f = ((r >> 8) & 0xa8) | NF | ((r & 0xffff) === 0 ? ZF : 0) | ((r >> 16) & 1) | (((a ^ b ^ r) >> 8) & HF) | ((((a ^ b) & (a ^ r)) >> 13) & PF);
+    this.hl = r & 0xffff;
+  }
+  rot(op, v) {
+    let r, c;
+    switch (op) {
+      case 0: c = v >> 7; r = ((v << 1) | c) & 255; break;
+      case 1: c = v & 1; r = (v >> 1) | (c << 7); break;
+      case 2: c = v >> 7; r = ((v << 1) | (this.f & 1)) & 255; break;
+      case 3: c = v & 1; r = (v >> 1) | ((this.f & 1) << 7); break;
+      case 4: c = v >> 7; r = (v << 1) & 255; break;
+      case 5: c = v & 1; r = (v >> 1) | (v & 0x80); break;
+      case 6: c = v >> 7; r = ((v << 1) | 1) & 255; break;
+      case 7: c = v & 1; r = v >> 1; break;
+    }
+    this.f = SZP[r] | c;
+    return r;
+  }
+  cond(c) {
+    const f = this.f;
+    switch (c) { case 0: return !(f & ZF); case 1: return !!(f & ZF); case 2: return !(f & CF); case 3: return !!(f & CF);
+      case 4: return !(f & PF); case 5: return !!(f & PF); case 6: return !(f & SF); case 7: return !!(f & SF); }
+  }
+
+  // ---- register access; p = 0 (HL), 1 (IX), 2 (IY) ----
+  gHL(p) { return p === 0 ? this.hl : p === 1 ? this.ix : this.iy; }
+  sHL(p, v) { v &= 0xffff; if (p === 0) this.hl = v; else if (p === 1) this.ix = v; else this.iy = v; }
+  getR(i, p) {
+    switch (i) { case 0: return this.b; case 1: return this.c; case 2: return this.d; case 3: return this.e;
+      case 4: return p ? this.gHL(p) >> 8 : this.h; case 5: return p ? this.gHL(p) & 255 : this.l; case 7: return this.a; }
+  }
+  setR(i, p, v) {
+    switch (i) { case 0: this.b = v; break; case 1: this.c = v; break; case 2: this.d = v; break; case 3: this.e = v; break;
+      case 4: if (p) this.sHL(p, (this.gHL(p) & 0xff) | (v << 8)); else this.h = v; break;
+      case 5: if (p) this.sHL(p, (this.gHL(p) & 0xff00) | v); else this.l = v; break;
+      case 7: this.a = v; break; }
+  }
+  getRP(i, p) { switch (i) { case 0: return this.bc; case 1: return this.de; case 2: return this.gHL(p); case 3: return this.sp; } }
+  setRP(i, p, v) { switch (i) { case 0: this.bc = v; break; case 1: this.de = v; break; case 2: this.sHL(p, v); break; case 3: this.sp = v & 0xffff; break; } }
+  // (HL) or (IX+d): pc+2:3, pc+2:1 x5
+  memHL(p) {
+    if (!p) return this.hl;
+    const pa = this.pc, d = this.imm();
+    this.internal(pa, 5);
+    return (this.gHL(p) + ((d << 24) >> 24)) & 0xffff;
+  }
+
+  // ---- interrupts ----
+  nmi() {
+    this.halted = false; this.iff2 = this.iff1; this.iff1 = 0;
+    this.ts(this.pc); this.tstates += 1; this.ts(this.ir); this.tstates += 1; this.incR();
+    this.internal(this.ir, 1);
+    this.push(this.pc); this.pc = 0x66;
+  }
+  irq() {
+    if (!this.iff1 || this.eiDelay) return false;
+    this.halted = false;
+    this.iff1 = this.iff2 = 0;
+    // acknowledge: T1 T2 Tw Tw (address = PC, /MREQ inactive), T3 (refresh), T4
+    this.internal(this.pc, 4); this.ts(this.ir); this.tstates += 1; this.incR();
+    this.internal(this.ir, 1);
+    this.push(this.pc);
+    if (this.im === 2) this.pc = this.rd16((this.i << 8) | 0xff);
+    else this.pc = 0x38;
+    return true;
+  }
+
+  // ---- execute one instruction ----
+  step() {
+    this.eiDelay = false;
+    if (this.halted) { this.ts(this.pc); this.tstates += 1; this.ts(this.ir); this.tstates += 1; this.incR(); return; }
+    let op = this.fetch(), p = 0;
+    while (op === 0xdd || op === 0xfd) { p = op === 0xdd ? 1 : 2; op = this.fetch(); }
+    if (op === 0xcb) { if (p) this.execXYCB(p); else this.execCB(); }
+    else if (op === 0xed) this.execED(this.fetch());
+    else this.exec(op, p);
+  }
+
+  exec(op, p) {
+    switch (op) {
+      case 0x00: return;
+      case 0x01: case 0x11: case 0x21: case 0x31: this.setRP(op >> 4, p, this.imm16()); return;
+      case 0x02: this.wr(this.bc, this.a); return;
+      case 0x12: this.wr(this.de, this.a); return;
+      case 0x0a: this.a = this.rd(this.bc); return;
+      case 0x1a: this.a = this.rd(this.de); return;
+      case 0x03: case 0x13: case 0x23: case 0x33: this.internal(this.ir, 2); this.setRP(op >> 4, p, (this.getRP(op >> 4, p) + 1) & 0xffff); return;
+      case 0x0b: case 0x1b: case 0x2b: case 0x3b: this.internal(this.ir, 2); this.setRP(op >> 4, p, (this.getRP(op >> 4, p) - 1) & 0xffff); return;
+      case 0x09: case 0x19: case 0x29: case 0x39: this.internal(this.ir, 7); this.sHL(p, this.add16(this.gHL(p), this.getRP(op >> 4, p))); return;
+      case 0x07: { const c = this.a >> 7; this.a = ((this.a << 1) | c) & 255; this.f = (this.f & 0xc4) | (this.a & 0x28) | c; return; }
+      case 0x0f: { const c = this.a & 1; this.a = (this.a >> 1) | (c << 7); this.f = (this.f & 0xc4) | (this.a & 0x28) | c; return; }
+      case 0x17: { const c = this.a >> 7; this.a = ((this.a << 1) | (this.f & 1)) & 255; this.f = (this.f & 0xc4) | (this.a & 0x28) | c; return; }
+      case 0x1f: { const c = this.a & 1; this.a = (this.a >> 1) | ((this.f & 1) << 7); this.f = (this.f & 0xc4) | (this.a & 0x28) | c; return; }
+      case 0x08: { let t = this.a; this.a = this.a_; this.a_ = t; t = this.f; this.f = this.f_; this.f_ = t; return; }
+      case 0x10: {
+        this.internal(this.ir, 1);
+        const pa = this.pc, d = this.imm();
+        this.b = (this.b - 1) & 255;
+        if (this.b) { this.internal(pa, 5); this.pc = (this.pc + ((d << 24) >> 24)) & 0xffff; }
+        return; }
+      case 0x18: { const pa = this.pc, d = this.imm(); this.internal(pa, 5); this.pc = (this.pc + ((d << 24) >> 24)) & 0xffff; return; }
+      case 0x20: case 0x28: case 0x30: case 0x38: {
+        const pa = this.pc, d = this.imm();
+        if (this.cond((op >> 3) & 3)) { this.internal(pa, 5); this.pc = (this.pc + ((d << 24) >> 24)) & 0xffff; }
+        return; }
+      case 0x22: this.wr16(this.imm16(), this.gHL(p)); return;
+      case 0x2a: this.sHL(p, this.rd16(this.imm16())); return;
+      case 0x32: this.wr(this.imm16(), this.a); return;
+      case 0x3a: this.a = this.rd(this.imm16()); return;
+      case 0x34: { const a = this.memHL(p), v = this.rd(a); this.internal(a, 1); this.wr(a, this.inc8(v)); return; }
+      case 0x35: { const a = this.memHL(p), v = this.rd(a); this.internal(a, 1); this.wr(a, this.dec8(v)); return; }
+      case 0x36: {
+        if (!p) { this.wr(this.hl, this.imm()); return; }
+        const d = this.imm(), pa = this.pc, n = this.imm();
+        this.internal(pa, 2);
+        this.wr((this.gHL(p) + ((d << 24) >> 24)) & 0xffff, n); return; }
+      case 0x27: { // DAA
+        let a = this.a, c = this.f & 1, h = this.f & HF, n = this.f & NF, d = 0;
+        if (h || (a & 15) > 9) d = 6;
+        if (c || a > 0x99) { d |= 0x60; c = 1; }
+        const na = n ? (a - d) & 255 : (a + d) & 255;
+        const nh = n ? (h && (a & 15) < 6 ? HF : 0) : ((a & 15) > 9 ? HF : 0);
+        this.a = na; this.f = SZP[na] | c | n | nh; return; }
+      case 0x2f: this.a ^= 255; this.f = (this.f & 0xc5) | (this.a & 0x28) | HF | NF; return;
+      case 0x37: this.f = (this.f & 0xc4) | (this.a & 0x28) | CF; return;
+      case 0x3f: this.f = ((this.f & 0xc5) | (this.a & 0x28) | ((this.f & 1) << 4)) ^ CF; return;
+      case 0x76: this.halted = true; return;
+      case 0xc3: this.pc = this.imm16(); return;
+      case 0xc9: this.pc = this.pop(); return;
+      case 0xcd: { const a = this.imm16(); this.internal((this.pc - 1) & 0xffff, 1); this.push(this.pc); this.pc = a; return; }
+      case 0xd3: { const n = this.imm(); this.ioOut((this.a << 8) | n, this.a); return; }
+      case 0xdb: { const n = this.imm(); this.a = this.ioIn((this.a << 8) | n); return; }
+      case 0xd9: { let t;
+        t = this.b; this.b = this.b_; this.b_ = t; t = this.c; this.c = this.c_; this.c_ = t;
+        t = this.d; this.d = this.d_; this.d_ = t; t = this.e; this.e = this.e_; this.e_ = t;
+        t = this.h; this.h = this.h_; this.h_ = t; t = this.l; this.l = this.l_; this.l_ = t; return; }
+      case 0xe3: {
+        const sp = this.sp, lo = this.rd(sp), hi = this.rd(sp + 1);
+        this.internal((sp + 1) & 0xffff, 1);
+        const v = this.gHL(p);
+        this.wr(sp + 1, v >> 8); this.wr(sp, v & 255);
+        this.internal(sp, 2);
+        this.sHL(p, lo | (hi << 8)); return; }
+      case 0xe9: this.pc = this.gHL(p); return;
+      case 0xeb: { let t = this.d; this.d = this.h; this.h = t; t = this.e; this.e = this.l; this.l = t; return; }
+      case 0xf3: this.iff1 = this.iff2 = 0; return;
+      case 0xfb: this.iff1 = this.iff2 = 1; this.eiDelay = true; return;
+      case 0xf9: this.internal(this.ir, 2); this.sp = this.gHL(p); return;
+      case 0xc5: this.internal(this.ir, 1); this.push(this.bc); return;
+      case 0xd5: this.internal(this.ir, 1); this.push(this.de); return;
+      case 0xe5: this.internal(this.ir, 1); this.push(this.gHL(p)); return;
+      case 0xf5: this.internal(this.ir, 1); this.push(this.af); return;
+      case 0xc1: this.bc = this.pop(); return; case 0xd1: this.de = this.pop(); return;
+      case 0xe1: this.sHL(p, this.pop()); return; case 0xf1: this.af = this.pop(); return;
+    }
+    const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
+    if (x === 1) {
+      if (z === 6) { const a = this.memHL(p); this.setR(y, 0, this.rd(a)); return; }
+      if (y === 6) { const a = this.memHL(p); this.wr(a, this.getR(z, 0)); return; }
+      this.setR(y, p, this.getR(z, p)); return;
+    }
+    if (x === 2) {
+      if (z === 6) { const a = this.memHL(p); this.alu(y, this.rd(a)); return; }
+      this.alu(y, this.getR(z, p)); return;
+    }
+    if (x === 0) {
+      if (z === 4) { this.setR(y, p, this.inc8(this.getR(y, p))); return; }
+      if (z === 5) { this.setR(y, p, this.dec8(this.getR(y, p))); return; }
+      if (z === 6) { this.setR(y, p, this.imm()); return; }
+      return;
+    }
+    switch (z) { // x === 3
+      case 0: this.internal(this.ir, 1); if (this.cond(y)) this.pc = this.pop(); return;
+      case 2: { const a = this.imm16(); if (this.cond(y)) this.pc = a; return; }
+      case 4: { const a = this.imm16(); if (this.cond(y)) { this.internal((this.pc - 1) & 0xffff, 1); this.push(this.pc); this.pc = a; } return; }
+      case 6: this.alu(y, this.imm()); return;
+      case 7: this.internal(this.ir, 1); this.push(this.pc); this.pc = y * 8; return;
+    }
+  }
+
+  bitFlags(v, y, xy) {
+    const r = v & (1 << y);
+    this.f = (this.f & CF) | HF | (r ? (r & SF) : (ZF | PF)) | (xy & 0x28);
+  }
+  execCB() {
+    const op = this.fetch(), x = op >> 6, y = (op >> 3) & 7, z = op & 7;
+    if (z === 6) {
+      const a = this.hl, v = this.rd(a);
+      this.internal(a, 1);
+      if (x === 1) { this.bitFlags(v, y, 0); return; }
+      this.wr(a, x === 0 ? this.rot(y, v) : x === 2 ? v & ~(1 << y) : v | (1 << y));
+      return;
+    }
+    const v = this.getR(z, 0);
+    if (x === 1) { this.bitFlags(v, y, v); return; }
+    this.setR(z, 0, x === 0 ? this.rot(y, v) : x === 2 ? v & ~(1 << y) : v | (1 << y));
+  }
+  execXYCB(p) { // DD CB d op: pc+2:3, pc+3:3, pc+3:1 x2, ii+d:3, ii+d:1, [ii+d:3]
+    const d = this.imm(), pa = this.pc, op = this.imm();
+    this.internal(pa, 2);
+    const a = (this.gHL(p) + ((d << 24) >> 24)) & 0xffff;
+    const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
+    const v = this.rd(a);
+    this.internal(a, 1);
+    if (x === 1) { this.bitFlags(v, y, a >> 8); return; }
+    const r = x === 0 ? this.rot(y, v) : x === 2 ? v & ~(1 << y) : v | (1 << y);
+    this.wr(a, r);
+    if (z !== 6) this.setR(z, 0, r);
+  }
+
+  execED(op) {
+    const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
+    if (x === 1) {
+      switch (z) {
+        case 0: { const v = this.ioIn(this.bc); this.f = (this.f & CF) | SZP[v]; if (y !== 6) this.setR(y, 0, v); return; }
+        case 1: this.ioOut(this.bc, y === 6 ? 0 : this.getR(y, 0)); return;
+        case 2: this.internal(this.ir, 7); if (y & 1) this.adc16(this.getRP(y >> 1, 0)); else this.sbc16(this.getRP(y >> 1, 0)); return;
+        case 3: { const a = this.imm16(); if (y & 1) this.setRP(y >> 1, 0, this.rd16(a)); else this.wr16(a, this.getRP(y >> 1, 0)); return; }
+        case 4: { const v = this.a; this.a = 0; this.sub8(v, 0); return; }
+        case 5: this.pc = this.pop(); this.iff1 = this.iff2; if (this.onReti && y === 1) this.onReti(); return;
+        case 6: this.im = [0, 0, 1, 2, 0, 0, 1, 2][y]; return;
+        case 7:
+          switch (y) {
+            case 0: this.internal(this.ir, 1); this.i = this.a; return;
+            case 1: this.internal(this.ir, 1); this.r = this.a; return;
+            case 2: this.internal(this.ir, 1); this.a = this.i; this.f = (this.f & CF) | SZ[this.a] | (this.iff2 ? PF : 0); return;
+            case 3: this.internal(this.ir, 1); this.a = this.r; this.f = (this.f & CF) | SZ[this.a] | (this.iff2 ? PF : 0); return;
+            case 4: { const a = this.hl, m = this.rd(a); this.internal(a, 4); this.wr(a, ((this.a << 4) | (m >> 4)) & 255); this.a = (this.a & 0xf0) | (m & 15); this.f = (this.f & CF) | SZP[this.a]; return; } // RRD
+            case 5: { const a = this.hl, m = this.rd(a); this.internal(a, 4); this.wr(a, ((m << 4) | (this.a & 15)) & 255); this.a = (this.a & 0xf0) | (m >> 4); this.f = (this.f & CF) | SZP[this.a]; return; } // RLD
+            default: return;
+          }
+      }
+    }
+    if (x === 2 && z <= 3 && y >= 4) {
+      const inc = (y & 1) ? -1 : 1, rep = y >= 6;
+      if (z === 0) { // LDI/LDD/LDIR/LDDR
+        const v = this.rd(this.hl), de = this.de; this.wr(de, v);
+        this.internal(de, 2);
+        this.hl = (this.hl + inc) & 0xffff; this.de = (de + inc) & 0xffff; this.bc = (this.bc - 1) & 0xffff;
+        const n = (v + this.a) & 255;
+        this.f = (this.f & (SF | ZF | CF)) | (n & XF) | ((n << 4) & YF) | (this.bc ? PF : 0);
+        if (rep && this.bc) { this.internal(de, 5); this.pc = (this.pc - 2) & 0xffff; }
+      } else if (z === 1) { // CPI/CPD/CPIR/CPDR
+        const hl = this.hl, v = this.rd(hl), r = (this.a - v) & 255, h = (this.a ^ v ^ r) & HF;
+        this.internal(hl, 5);
+        this.hl = (hl + inc) & 0xffff; this.bc = (this.bc - 1) & 0xffff;
+        const n = (r - (h ? 1 : 0)) & 255;
+        this.f = (this.f & CF) | NF | (SZ[r] & (SF | ZF)) | h | (n & XF) | ((n << 4) & YF) | (this.bc ? PF : 0);
+        if (rep && this.bc && r !== 0) { this.internal(hl, 5); this.pc = (this.pc - 2) & 0xffff; }
+      } else if (z === 2) { // INI/IND/INIR/INDR
+        this.internal(this.ir, 1);
+        const v = this.ioIn(this.bc), hl = this.hl; this.wr(hl, v);
+        this.hl = (hl + inc) & 0xffff; this.b = (this.b - 1) & 255;
+        this.f = SZ[this.b] | ((v & 0x80) ? NF : 0) | (this.f & CF);
+        if (rep && this.b) { this.internal(hl, 5); this.pc = (this.pc - 2) & 0xffff; }
+      } else { // OUTI/OUTD/OTIR/OTDR
+        this.internal(this.ir, 1);
+        const v = this.rd(this.hl); this.b = (this.b - 1) & 255; this.ioOut(this.bc, v);
+        this.hl = (this.hl + inc) & 0xffff;
+        this.f = SZ[this.b] | ((v & 0x80) ? NF : 0) | (this.f & CF);
+        if (rep && this.b) { this.internal(this.bc, 5); this.pc = (this.pc - 2) & 0xffff; }
+      }
+      return;
+    }
+    // other ED xx: NOP (8 T)
+  }
+}
+root.Z80 = Z80;
+if (typeof module !== 'undefined') module.exports = Z80;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+'use strict';
+// the program: mnemonic, bytes, what it does
+const PROG = [
+  ['LD HL,#4800', [0x21, 0x00, 0x48], 'Положить в пару HL адрес в видеопамяти. Три байта команды читаются из памяти по очереди.'],
+  ['LD A,#55',    [0x3e, 0x55],       'Положить число #55 в регистр A.'],
+  ['LD (HL),A',   [0x77],             'Записать A на экран: это обращение к видеопамяти на запись.'],
+  ['INC HL',      [0x23],             'Перейти к следующему адресу. Два такта процессор считает внутри себя.'],
+  ['LD B,(HL)',   [0x46],             'Прочитать байт с экрана в регистр B.'],
+  ['INC (HL)',    [0x34],             'Прочитать байт с экрана, прибавить 1 и записать обратно: два обращения подряд.'],
+  ['ADD A,B',     [0x80],             'Сложить два регистра. Память нужна только чтобы прочитать саму команду.'],
+  ['PUSH HL',     [0xe5],             'Сохранить HL в стек (он тоже в видеопамяти): две записи.'],
+  ['POP DE',      [0xd1],             'Достать из стека в DE: два чтения.'],
+  ['LD DE,#4900', [0x11, 0x00, 0x49], 'Положить в DE адрес, куда копировать.'],
+  ['LDI',         [0xed, 0xa0],       'Скопировать байт с экрана на экран: команда из двух байтов, чтение и запись.'],
+  ['OUT (#FE),A', [0xd3, 0xfe],       'Покрасить рамку. Это порт, не память, но «Байт» тормозит и его, если на старшей половине адреса число от #40 до #7F.'],
+  ['NOP',         [0x00],             'Ничего не делать: только выборка команды, 4 такта.'],
+];
+const LINE = 224, PICTURE = 128;           // T-states in a TV line, of which the beam draws the picture
+const inPicture = (t) => t % LINE < PICTURE;
+// «Байт»: while the picture is drawn, a T-state that starts without /MREQ and addresses #4000-#7FFF is
+// stretched until the next window, one T-state in eight (measured from the PROMs by the emulator)
+const byteDelay = (t, a) => (a & 0xc000) === 0x4000 && inPicture(t) ? 7 - (t % LINE) % 8 : 0;
+
+// run the program on the emulator's Z80 core and note what happens in every T-state
+function trace(isByte, origin) {
+  const mem = new Uint8Array(65536);
+  let a = origin; for (const p of PROG) for (const v of p[1]) mem[a++] = v;
+  const cells = [];
+  let ins = 0, cyc = null;
+  const cpu = new Z80({ read: (x) => mem[x], write: (x, v) => { mem[x] = v; }, in: () => 255, out: () => {},
+    wait: (t, x) => isByte ? byteDelay(t, x) : 0 });
+  const cell = (k, addr, extra) => cells.push(Object.assign({ ins, cyc, k, addr }, extra));
+  // one T-state that the «Байт» may stretch
+  cpu.ts = function (x, k) {
+    x &= 0xffff;
+    const d = this.bus.wait(this.tstates, x);
+    for (let i = 0; i < d; i++) cell(k, x, { wait: true, left: d - i, total: d });
+    this.tstates += d + 1; cell(k, x);
+  };
+  const plain = (k, x) => { cpu.tstates++; cell(k, x); };
+  cpu.fetch = function () {
+    const pc = this.pc; cyc = 'cmd';
+    this.ts(pc, 1); plain(2, pc);
+    const op = this.bus.read(pc); this.pc = (pc + 1) & 0xffff;
+    cyc = 'rfsh'; const ir = this.ir; this.ts(ir, 3); plain(4, ir); this.incR();
+    return op;
+  };
+  cpu.rd = function (x) { x &= 0xffff; cyc = 'rd'; this.ts(x, 1); plain(2, x); plain(3, x); return this.bus.read(x); };
+  cpu.wr = function (x, v) { x &= 0xffff; cyc = 'wr'; this.ts(x, 1); plain(2, x); plain(3, x); this.bus.write(x, v & 255); };
+  cpu.internal = function (x, n) { cyc = 'in'; for (let i = 0; i < n; i++) this.ts(x, i + 1); };
+  cpu.ioOut = function (port) { cyc = 'io'; for (let i = 0; i < 4; i++) this.ts(port, i + 1); };
+  cpu.pc = origin; cpu.sp = 0x5b00; cpu.i = 0x3f; cpu.a = 0; cpu.f = 0;
+  const per = [];
+  for (ins = 0; ins < PROG.length; ins++) {
+    const from = cells.length; cpu.step();
+    per.push({ from, to: cells.length, waits: cells.slice(from).filter((c) => c.wait).length });
+  }
+  // who has the video memory in each T-state
+  let cpuHadIt = false;
+  cells.forEach((c, t) => {
+    const memCycle = c.cyc === 'cmd' || c.cyc === 'rd' || c.cyc === 'wr';
+    if (isByte) {
+      const video = (c.addr & 0xc000) === 0x4000;          // is it in the video chips?
+      const uses = !c.wait && memCycle && video && (c.cyc === 'cmd' ? c.k === 2 : c.k >= 2);
+      // of every 8 T-states the first two are left for the processor, six belong to the video
+      c.owner = uses ? 'cpu' : inPicture(t) && (t % LINE) % 8 >= 2 ? 'vid' : 'free';
+    } else {
+      // Pentagon: one memory cycle in every T-state; the processor gets it if it asks and did not
+      // have the previous one, otherwise the video does
+      const asks = memCycle && c.k >= 1 && c.k <= 2;
+      const gets = asks && c.k === 2 && !cpuHadIt;
+      c.owner = gets ? 'cpu' : inPicture(t) ? 'vid' : 'free';
+      cpuHadIt = gets;
+    }
+  });
+  return { cells, per, isByte, reads: videoReads(isByte, cells) };
+}
+
+// What the video controller reads in each T-state: the colour or the dots of one of the 32 character
+// cells of the line.
+//   «Байт»: fixed by the PROM DD9. In every 8 T-states: colour in the 4th, dots in the 5th, colour of
+//   the next cell in the 7th, its dots in the 8th.
+//   Pentagon: every T-state the processor leaves free, colour and dots in turn; a cell lasts 4 T-states.
+function videoReads(isByte, cells) {
+  const reads = [];
+  const BYTE = { 3: ['attr', 0], 4: ['pix', 0], 6: ['attr', 1], 7: ['pix', 1] };
+  let dots = 0;
+  for (let t = 0; t < LINE * 4; t++) {
+    const p = t % LINE;
+    if (isByte) {
+      const r = inPicture(t) && BYTE[p % 8];
+      reads[t] = r ? { type: r[0], col: (p >> 3) * 2 + r[1] } : null;
+    } else if (!cells[t] || cells[t].owner !== 'cpu') {
+      reads[t] = inPicture(t) ? { type: dots ? 'pix' : 'attr', col: p >> 2 } : null;
+      dots ^= 1;
+    } else reads[t] = null;
+  }
+  for (const r of reads) if (r) {
+    const y = 0;
+    r.addr = r.type === 'attr' ? 0x5800 + (y >> 3) * 32 + r.col : 0x4000 + r.col;
+  }
+  return reads;
+}
+
+const NAMES = { cmd: 'читает команду', rd: 'читает память', wr: 'пишет в память', rfsh: 'обновляет память', in: 'считает внутри', io: 'пишет в порт' };
+const SHORT = { cmd: 'КМ', rd: 'ЧТ', wr: 'ЗП', rfsh: 'РГ', in: 'ВН', io: 'ПТ' };
+const hex = (v) => '#' + v.toString(16).toUpperCase().padStart(4, '0');
+const $ = (id) => document.getElementById(id);
+
+const views = [['«Байт» — процессор ждёт своей очереди', true], ['«Пентагон» — все ходят по очереди и никто не ждёт', false]].map(([title, isByte]) => {
+  const el = document.createElement('div'); el.className = 'box';
+  el.innerHTML = `<div class="head"><h2>${title}</h2><span class="count"></span></div>
+    <div class="scheme"><div class="chip z">Процессор Z80<small></small></div><div class="wire l"></div>
+      <div class="chip r">Видеопамять<small></small></div><div class="wire rt"></div><div class="chip v">Видеоконтроллер<small></small></div></div>
+    <div class="say"></div><canvas class="tl"></canvas>
+    <div class="striptext"></div><canvas class="strip"></canvas>`;
+  $('machines').appendChild(el);
+  const q = (s) => el.querySelector(s);
+  return { isByte, count: q('.count'), z: q('.z'), r: q('.r'), v: q('.v'), l: q('.l'), rt: q('.rt'), say: q('.say'), cv: q('canvas.tl'), strip: q('canvas.strip'), stripText: q('.striptext') };
+});
+
+let T = 0, playing = true, tr = [], total = 0, last = 0, acc = 0, hold = 0;
+function build() {
+  const origin = +$('where').value;
+  tr = [trace(true, origin), trace(false, origin)];
+  total = Math.max(tr[0].cells.length, tr[1].cells.length);
+  $('prog').innerHTML = '';
+  PROG.forEach((p, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="m">${p[0]}</span><span class="n">${tr[0].per[i].to - tr[0].per[i].from} / ${tr[1].per[i].to - tr[1].per[i].from}</span>`;
+    li.title = 'Перейти к этой команде (на «Байте»)';
+    li.onclick = () => { T = tr[0].per[i].from; draw(); };
+    $('prog').appendChild(li);
+  });
+  T = 0; draw();
+}
+
+function sentence(m, c, t) {
+  if (!c) return `<b style="color:var(--ok)">Программа выполнена за ${m.cells.length} тактов.</b>` +
+    (m.isByte ? '' : ' Ждёт, пока закончит «Байт».');
+  const name = `<b>${PROG[c.ins][0]}</b>`;
+  if (c.wait) return `${name}: процессору нужен адрес ${hex(c.addr)}, но луч рисует картинку. <b style="color:var(--wait)">Тактовый сигнал остановлен, осталось ждать ${c.left} из ${c.total}.</b>`;
+  const what = `${name}, ${NAMES[c.cyc]} (такт ${c.k}), адрес ${hex(c.addr)}.`;
+  if (c.owner === 'cpu') return `${what} <b style="color:var(--cpu)">Память у процессора.</b>`;
+  const upper = c.addr >= 0x8000 && (c.cyc === 'cmd' || c.cyc === 'rd' || c.cyc === 'wr');
+  if (upper && m.isByte) return `${what} Это другие микросхемы памяти, картинке они не мешают.`;
+  if (c.owner === 'vid') return `${what} <b style="color:var(--vid)">Память в это время читает картинка</b>${m.isByte ? '.' : ' — процессору она сейчас не нужна.'}`;
+  return `${what} Луч на рамке, картинке память не нужна.`;
+}
+
+function videoSentence(m, r, t) {
+  if (!r) return `<span style="color:var(--mut)">Видеоконтроллер: ${!inPicture(t) ? 'луч на рамке, читать нечего.' : 'в этом такте не читает.'}</span>`;
+  const what = r.type === 'attr' ? '<b style="color:var(--attr)">цвет</b>' : '<b style="color:var(--pix)">точки</b>';
+  const chip = m.isByte ? ` и запоминает в регистре ${r.type === 'attr' ? 'DD27' : 'DD28'}` : '';
+  return `Видеоконтроллер читает ${what} знакоместа №${r.col} из ${hex(r.addr)}${chip}.`;
+}
+
+// the 32 character cells of the screen line: the upper half is the colour byte, the lower one the dots
+function strip(v, m) {
+  const cv = v.strip, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const first = Math.floor(T / LINE) * LINE, got = { attr: new Set(), pix: new Set() };
+  for (let t = first; t <= T; t++) if (m.reads[t]) got[m.reads[t].type].add(m.reads[t].col);
+  const now = m.reads[T], w = W / 32;
+  for (let col = 0; col < 32; col++) {
+    g.fillStyle = got.attr.has(col) ? '#b072f0' : '#2c313b'; g.fillRect(col * w + 1, 1, w - 2, 11);
+    g.fillStyle = got.pix.has(col) ? '#2dd4bf' : '#2c313b'; g.fillRect(col * w + 1, 13, w - 2, 11);
+    if (now && now.col === col) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(col * w + 1, now.type === 'attr' ? 1 : 13, w - 2, 11); }
+    if (col % 4 === 0 || col === 31) { g.fillStyle = '#9aa3ad'; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(col, col * w + w / 2, 35); }
+  }
+  const n = [...got.pix].filter((c) => got.attr.has(c)).length;
+  v.stripText.innerHTML = `Строка экрана, 32 знакоместа: видеоконтроллер прочитал <b>${n}</b> (сверху цвет, снизу точки)`;
+}
+
+function draw() {
+  tr.forEach((m, n) => {
+    const v = views[n], c = m.cells[T];
+    const done = Math.min(T + 1, m.cells.length), waits = m.cells.slice(0, done).filter((x) => x.wait).length;
+    v.count.innerHTML = `тактов <b>${done}</b> · из них ждал <b class="${waits ? 'w' : ''}">${waits}</b>`;
+    const own = c ? c.owner : (inPicture(T) ? 'vid' : 'free');
+    v.z.className = 'chip z' + (c && c.wait ? ' stop' : own === 'cpu' ? ' cpuOn' : '');
+    v.r.className = 'chip r' + (own === 'cpu' ? ' cpuOn' : own === 'vid' ? ' vidOn' : '');
+    v.v.className = 'chip v' + (own === 'vid' ? ' vidOn' : '');
+    v.l.className = 'wire l' + (c && c.wait ? ' stop' : own === 'cpu' ? ' cpuOn' : '');
+    v.rt.className = 'wire rt' + (own === 'vid' ? ' vidOn' : '');
+    v.z.querySelector('small').textContent = !c ? 'готово' : c.wait ? 'СТОИТ' : NAMES[c.cyc];
+    v.r.querySelector('small').textContent = own === 'cpu' ? 'отдана процессору' : own === 'vid' ? 'отдана картинке' : 'свободна';
+    const r = m.reads[T];
+    v.v.querySelector('small').textContent = r ? `читает ${r.type === 'attr' ? 'цвет' : 'точки'} из ${hex(r.addr)}` : inPicture(T) ? 'готовит адрес' : 'луч на рамке';
+    v.say.innerHTML = sentence(m, c, T) + '<br>' + videoSentence(m, r, T);
+    timeline(v.cv, m);
+    strip(v, m);
+  });
+  const cur = tr.map((m) => (m.cells[T] ? m.cells[T].ins : -1));
+  [...$('prog').children].forEach((li, i) => { li.className = (i === cur[0] ? 'b ' : '') + (i === cur[1] ? 'p' : ''); });
+  const i = cur[0] >= 0 ? cur[0] : PROG.length - 1;
+  $('what').innerHTML = `<b>${PROG[i][0]}</b> — ${PROG[i][2]}<br><span style="color:var(--mut)">В списке: красная рамка — где сейчас «Байт», зелёный фон — где «Пентагон».</span>`;
+}
+
+function timeline(cv, m) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const LEFT = 78, N = Math.max(16, Math.min(40, Math.floor((W - LEFT) / 22))), w = (W - LEFT) / N, back = Math.floor(N * 0.65);
+  g.font = '11px system-ui'; g.textBaseline = 'middle';
+  g.fillStyle = '#9aa3ad';
+  [['команда', 10], ['тактовые', 40], ['процессор', 72], ['память у', 100], ['видео читает', 131]].forEach(([s, y]) => g.fillText(s, 0, y));
+  if (m.isByte) g.fillText('щели', 0, 164); else g.fillText('луч', 0, 164);
+  const col = { cpu: '#f0a830', vid: '#3b82f6', free: '#3a404a' };
+  for (let k = 0; k < N; k++) {
+    const t = T - back + k, x = LEFT + k * w;
+    if (t < 0) continue;
+    const c = m.cells[t];
+    if (k === back) { g.fillStyle = '#ffffff1c'; g.fillRect(x, 0, w, H); }
+    g.globalAlpha = t > T ? 0.35 : 1;
+    if (c) {
+      // clock: high in the first half of a T-state, low in the second; «Байт» holds it high while waiting
+      g.strokeStyle = c.wait ? '#e5484d' : '#e8e8e8'; g.lineWidth = c.wait ? 3 : 1.5; g.beginPath();
+      if (c.wait) { g.moveTo(x, 30); g.lineTo(x + w, 30); }
+      else {
+        const prev = m.cells[t - 1];
+        g.moveTo(x, prev && prev.wait ? 30 : 50); g.lineTo(x, 30); g.lineTo(x + w / 2, 30); g.lineTo(x + w / 2, 50); g.lineTo(x + w, 50);
+      }
+      g.stroke();
+      g.fillStyle = c.wait ? '#e5484d' : '#454c59'; g.fillRect(x + 1, 61, w - 2, 22);
+      g.fillStyle = '#fff'; g.textAlign = 'center';
+      g.fillText(c.wait ? '⏸' : SHORT[c.cyc], x + w / 2, 72);
+      g.textAlign = 'left';
+      const prev = m.cells[t - 1];
+      if (!prev || prev.ins !== c.ins) {
+        g.strokeStyle = '#9aa3ad'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 0.5, 2); g.lineTo(x + 0.5, 86); g.stroke();
+        g.fillStyle = '#e8e8e8'; g.fillText(PROG[c.ins][0], x + 3, 10);
+      }
+    }
+    const r = m.reads[t];
+    const owner = c ? c.owner : r || (inPicture(t) && (!m.isByte || (t % LINE) % 8 >= 2)) ? 'vid' : 'free';
+    g.fillStyle = col[owner]; g.fillRect(x + 1, 91, w - 2, 18);
+    if (r) {                                       // Ц5 = colour of cell 5, Т5 = its dots
+      g.fillStyle = r.type === 'attr' ? '#b072f0' : '#2dd4bf'; g.fillRect(x + 1, 119, w - 2, 24);
+      g.fillStyle = '#10131a'; g.textAlign = 'center'; g.font = 'bold 11px system-ui';
+      g.fillText((r.type === 'attr' ? 'Ц' : 'Т') + r.col, x + w / 2, 131);
+      g.textAlign = 'left'; g.font = '11px system-ui';
+    } else { g.fillStyle = '#2c313b'; g.fillRect(x + 1, 130, w - 2, 2); }
+    if (m.isByte) {
+      g.fillStyle = !inPicture(t) || byteDelay(t, 0x4000) === 0 ? '#3fb950' : '#2c313b';
+      g.fillRect(x + 1, 158, w - 2, 12);
+    } else {
+      g.fillStyle = inPicture(t) ? '#3b82f655' : '#2c313b'; g.fillRect(x, 158, w, 12);
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+const rate = () => +$('speed').value;
+const showRate = () => { $('speedOut').textContent = rate() + ' такт/с'; };
+const setPlaying = (on) => { playing = on; $('bPlay').textContent = on ? '⏸ Пауза' : '▶ Пуск'; };
+const go = (d) => { setPlaying(false); T = Math.max(0, Math.min(total, T + d)); draw(); };
+$('bPlay').onclick = () => setPlaying(!playing);
+$('bStep').onclick = () => go(1);
+$('bBack').onclick = () => go(-1);
+$('bAgain').onclick = () => { T = 0; hold = 0; setPlaying(true); draw(); };
+$('speed').oninput = showRate;
+$('where').onchange = build;
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { go(1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { go(-1); e.preventDefault(); }
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { setPlaying(!playing); e.preventDefault(); }
+});
+window.addEventListener('resize', draw);
+function frame(now) {
+  const dt = Math.min(now - last, 250) / 1000; last = now;
+  if (playing) {
+    if (T >= total) { hold += dt; if (hold > 4) { hold = 0; T = 0; draw(); } }  // a pause, then again
+    else { acc += dt * rate(); if (acc >= 1) { T = Math.min(total, T + Math.floor(acc)); acc %= 1; draw(); } }
+  }
+  requestAnimationFrame(frame);
+}
+showRate(); build(); requestAnimationFrame(frame);
+window.demo = { get tr() { return tr; }, set T(v) { T = v; draw(); }, pause: () => setPlaying(false) };
+</script>
+</body>
+</html>

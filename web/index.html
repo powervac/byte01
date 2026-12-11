@@ -69,6 +69,7 @@
         <button id="bTrdos" title="Reset into TR-DOS; the disk in A: stays in A:">Reset to TR-DOS</button>
         <button id="bNmi" title="The interrupt button on the adapter (NMI)">NMI</button>
         <button id="bPause">Pause</button>
+        <button id="bMonitor" title="Shadow monitor: stops the computer and shows the disassembly, registers, memory and hardware breakpoints. Also F10">Monitor</button>
       </div>
       <div class="row">
         <label><input type="checkbox" id="cSound" checked> Sound</label>
@@ -94,8 +95,14 @@
       <div class="row" title="When a program swaps its two screens every frame, show their average. Without it a 60 or 120 Hz monitor makes such pictures jerk">
         <label><input type="checkbox" id="cNoFlicker" checked> No flicker (blend two screens)</label>
       </div>
-      <div class="row" title="Show 60 frames per second to match the monitor: smoother, but the whole computer, music included, runs about 23% faster (20% with the Pentagon switch off)">
+      <div class="row" title="Show 60 frames per second to match the monitor: smoother, but the whole computer runs about 23% faster (20% with the Pentagon switch off). Music plays at a faster tempo, the AY notes keep their pitch">
         <label><input type="checkbox" id="c60"> 60 fps (smoother, runs faster)</label>
+      </div>
+      <div class="row" title="How many times a second the computer is interrupted. 50 is the real machine: one interrupt with every frame of the picture. Programs use the interrupt to keep time, so music and games run slower or faster">Interrupts per second:
+        <input type="range" id="rInt" min="1" max="100" value="50" style="flex:1;min-width:80px"><span id="sInt" style="min-width:6.5em">50 (normal)</span>
+      </div>
+      <div class="row" title="For experiments: the processor finishes any instruction in one T-state, so it runs about 10 times faster while the picture and the interrupts stay as they were. Tape loading and programs that count time do not work in this mode">
+        <label><input type="checkbox" id="c1T"> Test: every CPU instruction takes 1 T-state</label>
       </div>
       <div class="row" id="lA0" title="Port #7FFD of the 128K models. On: A15=0, A1=0 and A0=1, so 48K games that write the border through port #00 do not crash. Off: only A15 and A1, like the real hardware, for programs that switch memory through even ports such as #FC">
         <label><input type="checkbox" id="cA0" checked> Strict memory port (check A0)</label>
@@ -127,6 +134,7 @@
         <tr><td>- = \</td><td>Latin, Latin/Russian, Russian</td></tr>
         <tr><td>Insert Home End `</td><td>Edit, true video, inverse video, graphics</td></tr>
         <tr><td>Numpad 8/2/4/6/0</td><td>Kempston joystick</td></tr>
+        <tr><td>F10</td><td>shadow monitor</td></tr>
       </table>
       <div class="mut" style="margin-top:6px">In the CP/M menu choose an item by its number. “Reset to BASIC” needs no floppy.</div>
     </div>
@@ -143,7 +151,7 @@
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
   const v = Date.now();
-  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'byte01.js', 'zip.js', 'ui.js'])
+  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'byte01.js', 'zip.js', 'disasm.js', 'asm.js', 'monitor.js', 'ui.js'])
     await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
 })();
 </script>

@@ -129,6 +129,7 @@ class AY {
 // the map is the usual one of «Байт-01»: 5 = its screen (page 1), 2 = #8000 (page 4), 0 = #C000 (page 5),
 // 7, the shadow screen = its second screen (page 3). Pages 4 and 6 share RAM with its own TR-DOS (6, 7)
 const PAGE_7FFD = [5, 0, 4, 2, 6, 1, 7, 3];
+const hex4 = (v) => v.toString(16).toUpperCase().padStart(4, '0');
 
 class Byte01 {
   constructor(opts) {
@@ -164,6 +165,8 @@ class Byte01 {
     this.kempston = 0;
     this.kvu = true;               // КВУ + адаптер подключены
     this.soundOn = true;
+    this.oneT = false;             // test mode: every instruction takes one T-state
+    this.intHz = 0;                // interrupts per second from a timer of their own; 0 = from the video, as built
     this.baseFrameProm = dd11;
     this.pentProm = opts.pentProm || null; // frame PROM with the «Пентагон» frame, 320 lines
     this.analyzeProms(dd10, dd11);
@@ -175,6 +178,11 @@ class Byte01 {
     this.frameBase = 0;            // total T at frame start
     this.tape = null;
     this.audio = null;
+    // the shadow monitor: hardware breakpoints, invisible to the programs
+    this.breaks = new Set();       // stop before the instruction at these addresses
+    this.watches = [];             // stop on access: { type: 'r' | 'w' | 'in' | 'out', addr }
+    this.tempBreak = -1;           // «step over», «run to cursor»
+    this.brk = null;               // why the machine stands, null = it runs
     this.reset();
   }
 
@@ -351,6 +359,8 @@ class Byte01 {
     this.t = 0;
     this.rq = this.Q0; this.sr = this.sr2 = this.pixLatch = this.pixLatch2 = 0;
     this.attr = this.attrLatch = 0; this.win = 0; this.bit = 7;
+    this.midFrame = false; this.hit = null; this.skipBreak = false;
+    this.intAt = undefined; this.irqDone = false;
   }
   // Automatic TR-DOS start for a TRD/SCL disk: the machine boots from the system disk (no TR-DOS
   // ROM on Байт-01), picks «2» (TR-DOS + Байт BASIC) in the menu, then the user's disk goes to A:
@@ -380,21 +390,59 @@ class Byte01 {
   // ROM 1 = 48 BASIC), Beta Disk with shadow TR-DOS 5.04T ROM and ВГ93 at #1F/#3F/#5F/#7F/#FF, AY-3-8912.
   // Video and contention stay those of «Байт» (PROMs DD10/DD11, contended window #4000-#7FFF).
   setModel(model, roms) {
+    this.useRoms(model, roms);
+    this.screenMode = 0;
+    this.reset(false);
+  }
+  useRoms(model, roms) {
     this.model = model;
     if (model === 'byte') { this.rom = roms.rom; this.dd66 = roms.dd66; this.dd71 = roms.dd71; this.dosRom = roms.dos; this.kvu = false; }
     else if (model === 'byte128') { this.rom0 = roms.rom0; this.rom1 = roms.rom1; this.dosRom = roms.dos; this.kvu = false; }
     else { this.rom = this.rom01; this.kvu = true; }
-    this.compat = false; this.screenMode = 0;
-    this.reset(false);
+    this.compat = false;
+  }
+  // does the machine have port #7FFD now
+  get paged() { return this.model === 'byte128' || (this.model === 'byte01' && this.port7ffd); }
+  // Change the machine while it runs: the processor, the memory and the chips keep their state.
+  // Where that can't work (the running code needs something the new machine doesn't have) it resets.
+  // Returns '' if the program goes on, otherwise the reason for the reset.
+  switchModel(model, roms, port7ffd) {
+    const was = this.model, cpu = this.cpu;
+    let why = '';
+    if (this.auto) why = 'TR-DOS was still starting';
+    else if (was === 'byte01' && model !== 'byte01' && this.config) why = 'the own TR-DOS or CP/M of Byte-01 was running';
+    // the 128 menu and 128 BASIC live in ROM 0; a game with its own interrupts (IM 2) doesn't need it
+    else if (was === 'byte128' && model !== 'byte128' && !this.dosActive && !(this.p7ffd & 0x10) && (cpu.pc < 0x4000 || cpu.im !== 2)) why = 'the 128 menu or 128 BASIC was running';
+    this.port7ffd = port7ffd;
+    if (why) { this.setModel(model, roms); return why; }
+    // «Байт» 128К numbers its RAM pages as the Spectrum 128 does, the other models are wired
+    // differently: move the contents so that every program finds its bytes where it left them
+    if ((was === 'byte128') !== (model === 'byte128')) {
+      const old = this.ram.slice();
+      PAGE_7FFD.forEach((phys, n) => {
+        const [from, to] = model === 'byte128' ? [phys, n] : [n, phys];
+        this.ram.set(old.subarray(from * 16384, (from + 1) * 16384), to * 16384);
+      });
+    }
+    // coming from a 48K machine to the 128K one: 48 BASIC ROM and page 0 at #C000
+    const paged = was === 'byte128' || (was === 'byte01' && this.paged);
+    if (!paged) this.p7ffd = model === 'byte128' ? 0x10 : 0;
+    this.useRoms(model, roms);
+    if (model !== 'byte01') { this.config = 0; this.trdosActive = false; this.screenMode = 0; }
+    this.gate1f = false; this.holdKeysFrames = 0;
+    this.mapMem();
+    return '';
   }
   // The CPLD mod (cpld/byte_nowait.v) with its switch on «Пентагон»: no contention, and the second
   // frame PROM (71680 T). Off = the switch on «обычный», i.e. the unmodified machine. Only the effect
-  // is emulated, not the CPLD signals. Resets the machine, as the real switch requires.
+  // is emulated, not the CPLD signals. The real switch requires a reset; here the program goes on:
+  // called between two frames, only the timing changes and the video starts the next frame afresh.
   setPlis(on) {
+    if (!!this.noContention === !!on) return;
     this.noContention = on;
     this.analyzeProms(this.lineProm, on ? this.pentProm : this.baseFrameProm);
     this.fb = new Uint32Array(this.W * this.H);
-    this.reset(false);
+    this.rq = this.Q0;
   }
   // The standard TR-DOS (Beta Disk: shadow ROM, ports #1F-#FF): an add-on board for «Байт» and «Байт»
   // 128К. «Байт-01» by default uses its own one instead: loaded from the system disk, КВУ ports.
@@ -563,9 +611,42 @@ class Byte01 {
   keyUp(code) { const k = KEYMAP[code]; if (!k) return false; for (const [r, b] of k) this.kbd[r] |= (1 << b); return true; }
   releaseAll() { this.kbd.fill(0xff); }
 
+  // Run to the end of the frame, or until a breakpoint (then this.brk says why)
   runFrame() {
+    if (this.brk) return;
+    if (!this.midFrame) this.beginFrame();
+    const cpu = this.cpu;
+    while (cpu.tstates < this.frameT) {
+      this.beforeInstr();
+      // the instruction the machine stands on must not stop it again
+      if (!this.skipBreak && !cpu.halted && (cpu.pc === this.tempBreak || this.breaks.has(cpu.pc))) {
+        this.stop(cpu.pc === this.tempBreak ? 'stopped' : 'breakpoint at #' + hex4(cpu.pc));
+        return;
+      }
+      this.skipBreak = false;
+      this.execInstr();
+      if (this.hit) { this.stop(this.hit); break; }
+    }
+    if (cpu.tstates >= this.frameT) this.endFrame();
+  }
+  stop(why) { this.brk = why; this.hit = null; this.tempBreak = -1; }
+  resume() { this.brk = null; this.skipBreak = true; }
+  // one instruction, for the monitor; a halted processor runs up to the interrupt that wakes it
+  stepInstr() {
+    const cpu = this.cpu;
+    let n = 0;
+    do {
+      if (!this.midFrame) this.beginFrame();
+      this.beforeInstr();
+      this.execInstr();
+      if (cpu.tstates >= this.frameT) this.endFrame();
+    } while (cpu.halted && cpu.iff1 && ++n < 40000);
+    this.hit = null;
+  }
+  beginFrame() {
     if (this.auto) this.autoStep();
-    const cpu = this.cpu, FT = this.frameT, IL = this.intLen;
+    this.midFrame = true;
+    if (!this.intHz) this.irqDone = false;
     if (!this.prevFb || this.prevFb.length !== this.fb.length) this.prevFb = new Uint32Array(this.fb.length);
     this.prevFb.set(this.fb);
     this.swapped = false;
@@ -573,18 +654,36 @@ class Byte01 {
     this.beepStart = this.beeper;
     if (this.gs) { this.gs.log.length = 0; this.gsStart = [this.gs.left, this.gs.right]; }
     this.pitStart = this.pit.ch.map(c => Object.assign({}, c));
-    while (cpu.tstates < FT) {
-      // /INT is sampled at the start of the last T-state of an instruction
-      const ts = cpu.tstates - 1;
-      if (ts >= 0 && ts < IL && cpu.iff1 && !cpu.eiDelay) cpu.irq();
-      if (this.config & 0x80) this.trdosCheck(cpu.pc);
-      else if (this.beta) { // Beta Disk: DOS ROM on an M1 at #3Dxx with the 48K BASIC ROM, off at #4000+
-        const pc = cpu.pc;
-        if (!this.dosActive) { if ((pc & 0xff00) === 0x3d00 && !this.slots[0] && (this.model !== 'byte128' || (this.p7ffd & 0x10))) this.dosActive = true; }
-        else if (pc >= 0x4000) this.dosActive = false;
-      }
-      cpu.step();
+  }
+  // the interrupt and the TR-DOS paging, both happen before the next opcode is read
+  beforeInstr() {
+    const cpu = this.cpu;
+    // /INT is sampled at the start of the last T-state of an instruction
+    let ts = cpu.tstates - 1;                    // T-states since /INT went low
+    if (this.intHz) {                            // the timer runs on regardless of the frames
+      const now = this.frameBase + ts, period = 3500000 / this.intHz;
+      if (!(this.intAt <= now + period)) this.intAt = now + period;
+      while (now >= this.intAt + this.intLen) { this.intAt += period; this.irqDone = false; }
+      ts = now - this.intAt;
     }
+    // in the test mode a short handler would be back while /INT is still low: take it only once
+    if (ts >= 0 && ts < this.intLen && cpu.iff1 && !cpu.eiDelay && !(this.oneT && this.irqDone)) { cpu.irq(); this.irqDone = true; }
+    if (this.config & 0x80) this.trdosCheck(cpu.pc);
+    else if (this.beta) { // Beta Disk: DOS ROM on an M1 at #3Dxx with the 48K BASIC ROM, off at #4000+
+      const pc = cpu.pc;
+      if (!this.dosActive) { if ((pc & 0xff00) === 0x3d00 && !this.slots[0] && (this.model !== 'byte128' || (this.p7ffd & 0x10))) this.dosActive = true; }
+      else if (pc >= 0x4000) this.dosActive = false;
+    }
+  }
+  execInstr() {
+    const cpu = this.cpu, before = cpu.tstates;
+    this.instrPC = cpu.pc;
+    cpu.step();
+    if (this.oneT) cpu.tstates = before + 1;
+  }
+  endFrame() {
+    const cpu = this.cpu, FT = this.frameT;
+    this.midFrame = false;
     if (this.gs) this.gsSync();
     this.renderTo(FT);
     this.swapLog = ((this.swapLog << 1) | (this.swapped ? 1 : 0)) & 0xff;
@@ -597,6 +696,26 @@ class Byte01 {
     if (this.audio) this.audio(this.mixAudio());
     else for (const e of this.beepLog) this.soundWrite(e); // no sound, but the chips keep their state
     if (this.tape && this.tape.playing) this.tape.levelAt(this.frameBase);
+  }
+  // Watchpoints sit on the processor's data cycles; without any, nothing is added to them
+  setWatches(list) {
+    this.watches = list;
+    const cpu = this.cpu;
+    for (const f of ['rd', 'wr', 'ioIn', 'ioOut']) delete cpu[f];
+    if (!list.length) return;
+    const proto = Object.getPrototypeOf(cpu);
+    const check = (type, a, v) => {
+      // a port given as one byte matches every address with this low byte
+      const port = type === 'in' || type === 'out';
+      if (!list.some((w) => w.type === type && (port && w.addr < 0x100 ? (a & 0xff) === w.addr : a === w.addr))) return;
+      const what = { r: 'read of', w: 'write to', in: 'IN from port', out: 'OUT to port' }[type];
+      this.hit = `${what} #${hex4(a)} = #${v.toString(16).toUpperCase().padStart(2, '0')}, by the instruction at #${hex4(this.instrPC)}`;
+    };
+    // operands are read through rd() too, but they are part of the instruction, not data
+    cpu.rd = (a) => { const own = (a & 0xffff) === cpu.pc; const v = proto.rd.call(cpu, a); if (!own) check('r', a & 0xffff, v); return v; };
+    cpu.wr = (a, v) => { proto.wr.call(cpu, a, v); check('w', a & 0xffff, v & 0xff); };
+    cpu.ioIn = (p) => { const v = proto.ioIn.call(cpu, p); check('in', p & 0xffff, v); return v; };
+    cpu.ioOut = (p, v) => { proto.ioOut.call(cpu, p, v); check('out', p & 0xffff, v & 0xff); };
   }
 
   // The picture to show. Programs that swap the two screens every frame count on the eye mixing
@@ -638,7 +757,10 @@ class Byte01 {
     const pit = this.pit;
     // replay PIT writes in time order (state is rebuilt from frame start)
     pit.ch.forEach((c, i) => Object.assign(c, this.pitStart[i]));
-    const tickPerSample = 2000000 / rate;
+    // The sound chips have their own clocks: their pitch follows the speed the samples are played
+    // at (toneRate), even when «60 fps» runs the computer faster and a frame gives fewer samples
+    const tone = this.toneRate || rate;
+    const tickPerSample = 2000000 / tone;
     // tape signal is heard through the speaker while it plays (as the EAR input on the Spectrum)
     const tapeOn = this.tape && this.tapeSound !== false && this.tape.playing, tape0 = this.frameBase - FT;
     for (let i = 0; i < n; i++) {
@@ -655,7 +777,7 @@ class Byte01 {
       v += (this.dac[4] - 128) / 128 * 0.4;
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
       // AY: one channel on each side and one in the middle
-      this.aySynth.sample(rate);
+      this.aySynth.sample(tone);
       const a = this.aySynth.ch, centre = a[ayC];
       // SounDrive: A, B left, C, D right. General Sound: channels 1, 2 left, 3, 4 right
       const d = this.dac, sdL = (d[0] + d[1] - 256) / 128 * 0.15, sdR = (d[2] + d[3] - 256) / 128 * 0.15;
