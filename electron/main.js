@@ -14,6 +14,7 @@ function openWindow() {
   const win = new BrowserWindow({
     width: 1300, height: 900, minWidth: 700, minHeight: 500,
     title: 'Byte Emulator', backgroundColor: '#1b1d22',
+    icon: path.join(__dirname, 'icon.png'),           // Windows and Linux; the Mac takes it from the app
     webPreferences: { autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   // files dropped on the window go to the emulator, never replace the page

@@ -10,7 +10,8 @@
     "prestart": "sh native/build.sh",
     "start": "electron .",
     "prebuild": "cp cpld/byte_nowait.v web/byte_nowait.v && sh native/build.sh",
-    "build": "electron-builder --mac dir"
+    "build": "electron-builder --mac dir",
+    "build:win": "electron-builder --win zip --x64 -c.win.signAndEditExecutable=false"
   },
   "build": {
     "appId": "local.byte.emulator",
@@ -30,6 +31,21 @@
       "identity": null,
       "category": "public.app-category.games",
       "icon": "electron/icon.png"
+    },
+    "win": {
+      "icon": "electron/icon.png",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Byte-Emulator-${version}-Windows-x64.${ext}",
+      "files": [
+        "!electron/cmdkeys.node"
+      ]
     }
   },
   "devDependencies": {
