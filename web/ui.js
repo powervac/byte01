@@ -285,6 +285,10 @@
   $('cFastTape').addEventListener('input', upd); $('cFastTape').addEventListener('change', upd);
   $('selTapeSpeed').addEventListener('change', () => { $('cFastTape').checked = true; upd(); });
   $('cTurbo').onchange = () => { turbo = $('cTurbo').checked; };
+  // fast-forward: N times more frames per second, each one a normal frame of the machine
+  let ff = false, ffSpeed = +$('selFF').value;
+  $('bFF').onclick = () => { ff = !ff; $('bFF').classList.toggle('on', ff); acc = 0; scr.focus(); };
+  $('selFF').onchange = () => { ffSpeed = +$('selFF').value; scr.focus(); };
   function loop(now) {
     acc += Math.min(now - last, 100); last = now;
     if (!paused) {
@@ -293,6 +297,13 @@
         while (m.auto && performance.now() - t0 < 30) { m.runFrame(); fpsCount++; }
         m.audio = au; acc = 0;
         if (m.auto) $('status').textContent = `Загружаю TR-DOS с системного диска… ${Math.round(100 * m.auto.f / m.auto.end)}%`;
+      } else if (ff) {
+        const per = frameMs / ffSpeed, au = m.audio, t0 = performance.now();
+        m.audio = null;
+        // if the computer can't keep up, give the browser a turn and drop the backlog
+        while (acc >= per && performance.now() - t0 < 30) { pumpKeys(); m.runFrame(); acc -= per; fpsCount++; }
+        if (acc >= per) acc = 0;
+        m.audio = au;
       } else if (turbo) { const t0 = performance.now(); while (performance.now() - t0 < 14) { pumpKeys(); m.runFrame(); fpsCount++; } acc = 0; }
       else while (acc >= frameMs) {
         // optional fast loading: while the tape runs, emulate N frames per real frame (sound of the
