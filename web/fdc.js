@@ -51,6 +51,33 @@ class Disk {
     trd.set([...'SCL     '].map(c => c.charCodeAt(0)), sys + 0xf5);
     return trd;
   }
+  // Is there a BASIC file «boot» — the one TR-DOS starts by itself
+  static hasBoot(trd) {
+    for (let e = 0; e < 2048 && trd[e]; e += 16)
+      if (String.fromCharCode(...trd.subarray(e, e + 9)) === 'boot    B') return true;
+    return false;
+  }
+  // Adds a file commander (given as SCL) to a disk without «boot»: its first file becomes «boot»,
+  // the rest are added while there is room. Returns false if even the first one does not fit.
+  static addBoot(trd, scl) {
+    const sys = 0x800;
+    let sec = trd[sys + 0xe1] + 16 * trd[sys + 0xe2], n = trd[sys + 0xe4], free = trd[sys + 0xe5] + 256 * trd[sys + 0xe6];
+    let data = 9 + scl[8] * 14;
+    for (let i = 0; i < scl[8]; i++) {
+      const h = scl.slice(9 + i * 14, 23 + i * 14), size = h[13];
+      if (i === 0) h.set([...'boot    B'].map(c => c.charCodeAt(0)));
+      if (n < 128 && size <= free && sec + size <= trd.length / 256) {
+        const e = n * 16;
+        trd.set(h, e); trd[e + 14] = sec & 15; trd[e + 15] = sec >> 4;
+        trd.set(scl.subarray(data, data + size * 256), sec * 256);
+        sec += size; free -= size; n++;
+      } else if (i === 0) return false;
+      data += size * 256;
+    }
+    trd[sys + 0xe1] = sec & 15; trd[sys + 0xe2] = sec >> 4; trd[sys + 0xe4] = n;
+    trd[sys + 0xe5] = free & 255; trd[sys + 0xe6] = free >> 8;
+    return true;
+  }
   sizeCode() { return { 128: 0, 256: 1, 512: 2, 1024: 3 }[this.ssize]; }
 }
 

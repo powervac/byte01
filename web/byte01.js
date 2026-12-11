@@ -129,7 +129,14 @@ class Byte01 {
     this.compat = false;           // кнопка «Совмест.» («Байт»)
     this.gate1f = false;           // DD29.2: set by reading port #1F, cleared by reset
     this.p7ffd = 0;                // «Байт» 128К: memory port #7FFD
-    this.dosActive = false;        // «Байт» 128К: shadow TR-DOS ROM paged in (Beta Disk)
+    this.dosActive = false;        // Beta Disk: shadow TR-DOS ROM paged in
+    this.trdosOn = true;           // «Байт», «Байт» 128К: the Beta Disk controller is installed
+    this.beta01 = false;           // «Байт-01»: standard Beta Disk instead of its own TR-DOS (КВУ)
+    this.ayOn = true;              // the AY-3-8910/8912 sound chip is installed
+    this.soundDrive = true;        // SounDrive: four 8-bit DACs, ports #0F, #1F, #4F, #5F
+    this.covox = true;             // LPT Covox: one 8-bit DAC, port #FB
+    this.dac = new Uint8Array(5).fill(128); // what the DACs hold: SounDrive A-D, Covox
+    this.gs = null;                // General Sound card (gs.js), if installed
     this.ay = new AY(1750000);     // live registers (for reading back)
     this.aySynth = new AY(1750000); // sound generation, fed in time order from beepLog
     const dd10 = opts.lineProm, dd11 = opts.frameProm;
@@ -316,6 +323,8 @@ class Byte01 {
     if (this.model === 'byte128' && toBasic) this.p7ffd = 0x10; // straight into 48 BASIC (ROM 1)
     this.mapMem();
     this.ay.reset(); this.aySynth.reset();
+    this.dac.fill(128);
+    if (this.gs) this.gs.reset();
     this.border = 0; this.beeper = 0; this.screenMode = 0;
     this.beepLog = [];
     this.cpu.reset();
@@ -356,7 +365,7 @@ class Byte01 {
   // Video and contention stay those of «Байт» (PROMs DD10/DD11, contended window #4000-#7FFF).
   setModel(model, roms) {
     this.model = model;
-    if (model === 'byte') { this.rom = roms.rom; this.dd66 = roms.dd66; this.dd71 = roms.dd71; this.kvu = false; }
+    if (model === 'byte') { this.rom = roms.rom; this.dd66 = roms.dd66; this.dd71 = roms.dd71; this.dosRom = roms.dos; this.kvu = false; }
     else if (model === 'byte128') { this.rom0 = roms.rom0; this.rom1 = roms.rom1; this.dosRom = roms.dos; this.kvu = false; }
     else { this.rom = this.rom01; this.kvu = true; }
     this.compat = false; this.screenMode = 0;
@@ -371,9 +380,33 @@ class Byte01 {
     this.fb = new Uint32Array(this.W * this.H);
     this.reset(false);
   }
+  // The standard TR-DOS (Beta Disk: shadow ROM, ports #1F-#FF): an add-on board for «Байт» and «Байт»
+  // 128К. «Байт-01» by default uses its own one instead: loaded from the system disk, КВУ ports.
+  get beta() { return !!this.dosRom && (this.model === 'byte01' ? this.beta01 : this.trdosOn); }
+  setAy(on) {
+    this.ayOn = on;
+    this.ay.reset(); this.aySynth.reset();
+    this.beepLog = this.beepLog.filter(e => e[1] !== 'ay');
+  }
+  setDac(device, on) {               // device: 'soundDrive' or 'covox'
+    this[device] = on;
+    this.dac.fill(128);
+    this.beepLog = this.beepLog.filter(e => e[1] !== 'dac');
+  }
+  // bring the General Sound card up to the present moment
+  gsSync() { this.gs.sync(this.totalT(), this.frameBase); }
+  // which DAC a write to port #xxPP goes to, or -1
+  dacPort(p) {
+    if (this.covox && p === 0xfb) return 4;
+    if (!this.soundDrive) return -1;
+    // on «Байт-01» #0F and #4F belong to the screen control port
+    if (this.model === 'byte01' && (p & 0x35) === 0x05) return -1;
+    return p === 0x0f ? 0 : p === 0x1f ? 1 : p === 0x4f ? 2 : p === 0x5f ? 3 : -1;
+  }
   // reset with the TR-DOS ROM paged in (as the «reset to TR-DOS» of Beta Disk machines)
   resetTrdos() {
     this.reset(false);
+    if (!this.beta) return;
     this.p7ffd = 0x10; this.dosActive = true; this.mapMem();
   }
   nmiButton() { if (!(this.config & 0x20)) this.cpu.nmi(); }
@@ -411,7 +444,8 @@ class Byte01 {
   read(a) {
     const s = this.slots[a >> 14];
     if (s) return s[a & 0x3fff];
-    if (this.model === 'byte128') return (this.dosActive ? this.dosRom : (this.p7ffd & 0x10) ? this.rom1 : this.rom0)[a];
+    if (this.dosActive) return this.dosRom[a];
+    if (this.model === 'byte128') return ((this.p7ffd & 0x10) ? this.rom1 : this.rom0)[a];
     // «Байт», compatibility mode: DD66 (РТ5) maps every 128-byte block of the ROM, with the
     // «Совмест.» button on its A8 (pressed = 0), either to the main ROM or to a block of DD71 (РТ7, 2K)
     if (this.gate1f) {
@@ -431,15 +465,16 @@ class Byte01 {
 
   in(port) {
     const p = port & 0xff;
-    if (this.model === 'byte128') {
-      if (this.dosActive && (p & 0x83) === 0x03) return this.fdc.read((p >> 5) & 3); // ВГ93 #1F/#3F/#5F/#7F
-      if (this.dosActive && (p & 0x83) === 0x83) return this.fdc.readBeta();           // #FF
+    if (this.dosActive) {
+      if ((p & 0x83) === 0x03) return this.fdc.read((p >> 5) & 3); // ВГ93 #1F/#3F/#5F/#7F
+      if ((p & 0x83) === 0x83) return this.fdc.readBeta();           // #FF
     }
+    if (this.gs && (p === 0xb3 || p === 0xbb)) { this.gsSync(); return this.gs.hostRead(p); }
     if (this.kvu) {
       if ((p & 0x9f) === 0x08) return this.fdc.read((p >> 5) & 3);
       if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return 0xff; // ВВ55/ВИ53/ВВ51 of the interface block
     }
-    if ((port & 0xc002) === 0xc000) return this.ay.r[this.ay.sel];                      // AY #FFFD
+    if (this.ayOn && (port & 0xc002) === 0xc000) return this.ay.r[this.ay.sel];         // AY #FFFD
     if ((p & 0x75) === 0x15) { // #1F
       if (this.model === 'byte') { this.gate1f = true; return 0xff; }
       return this.kempston;
@@ -457,9 +492,14 @@ class Byte01 {
   }
   out(port, v) {
     const p = port & 0xff;
+    if (this.dosActive) {
+      if ((p & 0x83) === 0x03) { this.fdc.write((p >> 5) & 3, v); return; }
+      if ((p & 0x83) === 0x83) { this.fdc.writeBeta(v); return; }
+    }
+    if (this.gs && (p === 0xb3 || p === 0xbb)) { this.gsSync(); this.gs.hostWrite(p, v); return; }
+    const dac = this.dacPort(p);
+    if (dac >= 0) { this.beepLog.push([this.cpu.tstates, 'dac', dac, v]); return; }
     if (this.model === 'byte128') {
-      if (this.dosActive && (p & 0x83) === 0x03) { this.fdc.write((p >> 5) & 3, v); return; }
-      if (this.dosActive && (p & 0x83) === 0x83) { this.fdc.writeBeta(v); return; }
       if ((port & 0x8002) === 0) { // #7FFD
         if (!(this.p7ffd & 0x20)) {
           if ((v ^ this.p7ffd) & 8) this.renderTo(this.cpu.tstates);
@@ -475,8 +515,8 @@ class Byte01 {
       if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return;
     }
     if ((p & 0x35) === 0x05 && this.model === 'byte01') { this.renderTo(this.cpu.tstates); this.screenMode = v; return; }
-    if ((port & 0xc002) === 0xc000) { this.ay.sel = v & 15; return; }                   // AY #FFFD
-    if ((port & 0xc002) === 0x8000) {                                                      // AY #BFFD
+    if (this.ayOn && (port & 0xc002) === 0xc000) { this.ay.sel = v & 15; return; }      // AY #FFFD
+    if (this.ayOn && (port & 0xc002) === 0x8000) {                                         // AY #BFFD
       this.ay.write(this.ay.sel, v); this.beepLog.push([this.cpu.tstates, 'ay', this.ay.sel, v]); return;
     }
     if ((p & 0x15) === 0x04) { // КР580ВИ53 #8E/#AE/#CE/#EE
@@ -501,19 +541,21 @@ class Byte01 {
     const cpu = this.cpu, FT = this.frameT, IL = this.intLen;
     this.beepLog = [];
     this.beepStart = this.beeper;
+    if (this.gs) { this.gs.log.length = 0; this.gsStart = this.gs.level; }
     this.pitStart = this.pit.ch.map(c => Object.assign({}, c));
     while (cpu.tstates < FT) {
       // /INT is sampled at the start of the last T-state of an instruction
       const ts = cpu.tstates - 1;
       if (ts >= 0 && ts < IL && cpu.iff1 && !cpu.eiDelay) cpu.irq();
       if (this.config & 0x80) this.trdosCheck(cpu.pc);
-      else if (this.model === 'byte128') { // Beta Disk: DOS ROM on an M1 at #3Dxx with ROM 1, off at #4000+
+      else if (this.beta) { // Beta Disk: DOS ROM on an M1 at #3Dxx with the 48K BASIC ROM, off at #4000+
         const pc = cpu.pc;
-        if (!this.dosActive) { if ((pc & 0xff00) === 0x3d00 && (this.p7ffd & 0x10)) this.dosActive = true; }
+        if (!this.dosActive) { if ((pc & 0xff00) === 0x3d00 && !this.slots[0] && (this.model !== 'byte128' || (this.p7ffd & 0x10))) this.dosActive = true; }
         else if (pc >= 0x4000) this.dosActive = false;
       }
       cpu.step();
     }
+    if (this.gs) this.gsSync();
     this.renderTo(FT);
     this.rq -= this.FP;
     cpu.tstates -= FT;
@@ -529,6 +571,7 @@ class Byte01 {
   // apply one logged AY or ВИ53 register write to the sound generators
   soundWrite(e) {
     if (e[1] === 'ay') this.aySynth.write(e[2], e[3]);
+    else if (e[1] === 'dac') this.dac[e[2]] = e[3];
     else if (e[1] === 'pit') { if (e[2] === 3) this.pit.writeCtl(e[3]); else this.pit.writeCh(e[2], e[3]); }
   }
 
@@ -541,6 +584,8 @@ class Byte01 {
     const out = new Float32Array(n);
     const log = this.beepLog;
     let li = 0, beep = this.beepStart;
+    const gsLog = this.gs ? this.gs.log : [];
+    let gi = 0, gsLevel = this.gs ? this.gsStart || 0 : 0;
     const pit = this.pit;
     // replay PIT writes in time order (state is rebuilt from frame start)
     pit.ch.forEach((c, i) => Object.assign(c, this.pitStart[i]));
@@ -554,9 +599,13 @@ class Byte01 {
         if (e[1] === 'b') beep = e[2];
         else this.soundWrite(e);
       }
+      while (gi < gsLog.length && gsLog[gi][0] <= T) gsLevel = gsLog[gi++][1];
       let v = beep ? 0.35 : 0;
+      v += gsLevel * 0.9;
       for (let ch = 0; ch < 3; ch++) v += pit.level(ch, tickPerSample) * 0.15;
       v += this.aySynth.sample(rate) * 0.25;
+      const d = this.dac;
+      v += (d[0] + d[1] + d[2] + d[3] - 512) / 128 * 0.15 + (d[4] - 128) / 128 * 0.4;
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
       out[i] = this.soundOn ? v : 0;
     }

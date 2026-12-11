@@ -26,6 +26,7 @@
   // disks opened from files, by the value of their list option; the Disk object is kept, so
   // choosing it again brings it back with everything written to it
   const userDisks = new Map();
+  let commander = null;                          // Real Commander 2.6e, loaded when first needed
   // name is a built-in image, a userDisks key, or (with data) the name of an opened file
   const insert = async (drv, name, data) => {
     if (!name) { m.fdc.drives[drv] = null; return; }
@@ -38,14 +39,19 @@
       else data = new Uint8Array(data);
       if (/\.scl$/i.test(name)) {
         try { data = Disk.sclToTrd(data); } catch (e) { alert(name + ': ' + e.message); return; }
+        // an SCL without «boot» gets Real Commander, so that there is something to start it with
+        if (!Disk.hasBoot(data)) {
+          commander = commander || await get('disks/rc26e.scl');
+          Disk.addBoot(data, commander);
+        }
         name = name.replace(/\.scl$/i, '.trd');
       }
       disk = new Disk(data, name);
     }
     m.fdc.drives[drv] = disk;
     // TRD/SCL in A: start TR-DOS right away (it lives on the system disk, Байт-01 has no TR-DOS ROM)
-    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte128') m.resetTrdos();
-    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte01') {
+    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.beta) m.resetTrdos();
+    if (drv === 0 && /\.(trd|scl)$/i.test(origName) && $('cAutoTrdos').checked && m.model === 'byte01' && !m.beta) {
       const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
       m.bootTrdos(sys, disk, () => { $('status').textContent = 'TR-DOS запущен (' + sysDiskName + '), диск ' + disk.name + ' в A:'; scr.focus(); });
     }
@@ -142,13 +148,36 @@
   let curSel = 'byte01';
   let byteRoms = null;
   let roms128 = null;
+  // is TR-DOS installed: remembered for each model; the original 48K machine comes without it
+  const trdosFor = { byte: false, byte128: true };
+  let dos01 = 'kvu';                             // which TR-DOS «Байт-01» uses
+  const showTrdos = () => {
+    const b01 = m.model === 'byte01';
+    $('lTrdos').hidden = b01;                    // «Байт-01» always has a disk drive
+    if (!b01) $('cTrdos').checked = trdosFor[m.model];
+    $('selDos').value = b01 ? dos01 : 'beta';
+    $('selDos').options[1].disabled = !b01;
+    $('lDos').hidden = !b01 && !trdosFor[m.model];
+    $('bTrdos').disabled = !b01 && !m.beta;
+  };
+  // «Байт-01» with its own TR-DOS boots from the CP/M system disk, so give it one if drive A: is
+  // empty; the standard TR-DOS can't read that disk, so take it out
+  const fixSystemDisk = async () => {
+    const own = m.model === 'byte01' && !m.beta, a = m.fdc.drives[0];
+    if (own && !a) { $('selA').value = 'cpm_sys.kdi'; await insert(0, 'cpm_sys.kdi'); }
+    else if (own && /\.trd$/i.test(a.name) && !SYS_DISKS.includes(a.name)) {
+      // a TR-DOS disk is already in A: — load TR-DOS from the system disk, then put this one back
+      const sys = new Disk(await get('disks/' + sysDiskName), sysDiskName);
+      m.bootTrdos(sys, a, () => { $('status').textContent = 'TR-DOS запущен (' + sys.name + '), в A: ' + a.name; scr.focus(); });
+    }
+    else if (!own && a && SYS_DISKS.includes(a.name)) { $('selA').value = ''; await insert(0, ''); }
+  };
   const HEAD = {
     byte01: ['ПЭВМ «Байт-01»', 'БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org'],
     byte: ['ПЭВМ «Байт»', 'БЭМЗ, 1989–1996 · Z80 3.5 МГц · 48К ОЗУ · кнопка «Совмест.» · AY-3-8912 · данные и ПЗУ: zxbyte.org'],
     byte128: ['ПЭВМ «Байт» 128К', '«Байт» с расширением 128К: порт #7FFD · ПЗУ ZX Spectrum 128 · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
     byte128p: ['ПЭВМ «Байт» 128К + ПЛИС', '«Байт» 128К с переделкой на ПЛИС: тумблер «Пентагон» — без торможения, кадр 71680 тактов'],
   };
-  const b01Needed = (model) => model === 'byte01' && !m.fdc.drives[0];
   $('selModel').onchange = async () => {
     const sel = $('selModel').value, plis = sel === 'byte128p', model = plis ? 'byte128' : sel;
     m.auto = null;
@@ -163,20 +192,21 @@
       roms128 = { rom0: new Uint8Array(rs[0]), rom1: new Uint8Array(rs[1]), dos: new Uint8Array(rs[2]) };
     }
     if (model === 'byte' && !byteRoms) {
-      const [rom, dd66, dd71] = await Promise.all(['roms/byte/byte_dd72_dd73.rom', 'roms/byte/dd66_rt5.bin', 'roms/byte/dd71_rt7.bin'].map(get));
-      byteRoms = { rom, dd66, dd71 };
+      const [rom, dd66, dd71, dos] = await Promise.all(['roms/byte/byte_dd72_dd73.rom', 'roms/byte/dd66_rt5.bin', 'roms/byte/dd71_rt7.bin', 'roms/byte128/trdos504t.rom'].map(get));
+      byteRoms = { rom, dd66, dd71, dos };
     }
+    if (model !== 'byte01') m.trdosOn = trdosFor[model];
     m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
     curSel = sel;
-    // «Байт-01» boots from its system disk, so give it one if drive A: is empty
-    if (b01Needed(model)) { $('selA').value = 'cpm_sys.kdi'; await insert(0, 'cpm_sys.kdi'); }
+    await fixSystemDisk();
     $('lPlis').hidden = !plis;
     m.setPlis(plis && $('cPlis').checked);
     fitScreen();
     const b = model === 'byte', b01 = model === 'byte01';
     if (!b) $('cCompat').checked = false; else m.compat = $('cCompat').checked;
     $('cKvu').checked = b01; $('cKvu').disabled = !b01;
-    $('bNmi').disabled = !b01; $('bBasic').disabled = b; $('bTrdos').disabled = b;
+    $('bNmi').disabled = !b01; $('bBasic').disabled = b;
+    showTrdos();
     $('bBasic').textContent = model === 'byte128' ? 'Сброс в Бейсик 48' : 'Сброс в Бейсик';
     document.querySelector('header h1, h1').textContent = HEAD[sel][0];
     document.querySelector('header span').textContent = HEAD[sel][1];
@@ -191,7 +221,7 @@
     scr.focus();
   };
   $('bTrdos').onclick = async () => {
-    if (m.model === 'byte128') { m.resetTrdos(); scr.focus(); return; } // shadow TR-DOS ROM
+    if (m.beta) { m.auto = null; m.resetTrdos(); scr.focus(); return; } // shadow TR-DOS ROM
     if (m.model !== 'byte01') return;
     const a = m.fdc.drives[0];
     // a system disk in A: boots itself (its own TR-DOS version); any other disk stays in A: and
@@ -202,6 +232,43 @@
     scr.focus();
   };
   $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
+  $('cTrdos').onchange = () => {                 // like plugging the board in: the machine restarts
+    trdosFor[m.model] = m.trdosOn = $('cTrdos').checked;
+    m.auto = null; m.reset(false); showTrdos(); scr.focus();
+  };
+  $('cAy').onchange = () => { m.setAy($('cAy').checked); scr.focus(); };
+  $('cSd').onchange = () => { m.setDac('soundDrive', $('cSd').checked); scr.focus(); };
+  $('cCovox').onchange = () => { m.setDac('covox', $('cCovox').checked); scr.focus(); };
+  // General Sound is on if its firmware lies in roms/gs105a.rom; otherwise the checkbox asks for the file
+  let gsRom = null;
+  const setGs = (on) => { m.gs = on && gsRom ? new GeneralSound(gsRom) : null; $('cGs').checked = !!m.gs; };
+  $('cGs').onchange = () => {
+    if ($('cGs').checked && !gsRom) { $('cGs').checked = false; $('fGs').click(); return; }
+    setGs($('cGs').checked); scr.focus();
+  };
+  $('fGs').onchange = async () => {
+    const f = $('fGs').files[0]; $('fGs').value = '';
+    if (!f) return;
+    let file = { name: f.name, buf: await f.arrayBuffer() };
+    if (/\.zip$/i.test(file.name)) file = await unzip(file.name, file.buf, /./);
+    if (!file) return;
+    if (file.buf.byteLength !== 32768) { alert(file.name + ': прошивка General Sound должна быть ровно 32 КБ'); return; }
+    gsRom = new Uint8Array(file.buf);
+    setGs(true); m.reset(false); scr.focus();
+  };
+  fetch('roms/gs105a.rom').then(async (r) => {
+    if (!r.ok) return;
+    const d = new Uint8Array(await r.arrayBuffer());
+    if (d.length === 32768) { gsRom = d; setGs(true); }
+  }).catch(() => {});
+  $('selDos').onchange = async () => {
+    if (m.model !== 'byte01') return;            // the other models have only the standard one
+    dos01 = $('selDos').value;
+    if (dos01 === 'beta' && !m.dosRom) m.dosRom = await get('roms/byte128/trdos504t.rom');
+    m.beta01 = dos01 === 'beta';
+    m.auto = null; m.reset(false);
+    await fixSystemDisk(); showTrdos(); scr.focus();
+  };
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Пуск' : 'Пауза'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
   $('cPlis').onchange = () => { m.auto = null; m.setPlis($('cPlis').checked); fitScreen(); scr.focus(); };
@@ -327,9 +394,9 @@
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true;
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true;
   await $('selModel').onchange();
-  if (m.model === 'byte128') m.resetTrdos();
+  if (m.beta) m.resetTrdos();
   last = performance.now();
   requestAnimationFrame(loop);
   scr.focus();

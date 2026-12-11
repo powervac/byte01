@@ -52,6 +52,17 @@
         <label><input type="checkbox" id="cKvu" checked> КВУ подключено</label>
       </div>
       <div class="row">
+        <label id="lTrdos" title="Контроллер дисковода с TR-DOS 5.04T. Переключение сбрасывает компьютер"><input type="checkbox" id="cTrdos" checked> TR-DOS (дисковод)</label>
+        <label title="Музыкальный сопроцессор"><input type="checkbox" id="cAy" checked> AY-3-8910/8912</label>
+        <label title="Четыре канала цифрового звука, порты #0F, #1F, #4F, #5F"><input type="checkbox" id="cSd" checked> SounDrive</label>
+        <label title="Цифровой звук через порт принтера, порт #FB"><input type="checkbox" id="cCovox" checked> LPT-Covox</label>
+        <label title="Звуковая плата со своим процессором, порты #B3 и #BB. Нужен файл её прошивки (32 КБ)"><input type="checkbox" id="cGs"> General Sound</label>
+        <input type="file" id="fGs" accept=".rom,.bin,.zip" hidden>
+      </div>
+      <div class="row" id="lDos" title="Стандартный — как на ZX Spectrum. «Байт-01» — свой TR-DOS с системного диска и свои порты; для него нужна память «Байт-01», поэтому на других моделях его нет">Какой TR-DOS:
+        <select id="selDos"><option value="beta">стандартный (Beta Disk)</option><option value="kvu">«Байт-01» (свои порты)</option></select>
+      </div>
+      <div class="row">
         <button id="bFF" title="Перемотка вперёд без звука; повторное нажатие — обычная скорость">⏩ Перемотка</button>
         <select id="selFF"><option value="5">×5 — 250 кадров/с</option><option value="10" selected>×10 — 500 кадров/с</option><option value="20">×20 — 1000 кадров/с</option></select>
       </div>
@@ -96,7 +107,7 @@
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
   const v = Date.now();
-  for (const f of ['z80.js', 'fdc.js', 'byte01.js', 'zip.js', 'ui.js'])
+  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'byte01.js', 'zip.js', 'ui.js'])
     await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
 })();
 </script>
