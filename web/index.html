@@ -35,7 +35,7 @@
   <aside>
     <div class="box">
       <h3>Питание</h3>
-      <div class="row">Модель: <select id="selModel"><option value="byte">«Байт» 48К, оригинал</option><option value="byte128">«Байт» 128К, расширенная память</option><option value="byte128p">«Байт» 128К + наша ПЛИС</option><option value="byte01" selected>«Байт-01» (128К, КВУ)</option></select>
+      <div class="row">Модель: <select id="selModel"><option value="byte">«Байт» 48К, оригинал</option><option value="byte128">«Байт» 128К, расширенная память</option><option value="byte128p" selected>«Байт» 128К + наша ПЛИС</option><option value="byte01">«Байт-01» (128К, КВУ)</option></select>
 </div>
       <div class="row">
         <button id="bReset" title="Сброс: загрузка системы с дискеты">Сброс</button>
@@ -63,6 +63,7 @@
       <h3>Магнитофон / снимки</h3>
       <div class="row"><label class="file">Открыть TAP/WAV/SNA/Z80…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80"></label>
         <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
+      <div class="row"><button id="bSaveSnap" title="Сохранить в файл .sna всю память и регистры. Загружается кнопкой «Открыть» или перетаскиванием">Сохранить снимок (SNA)</button></div>
       <div class="row"><label><input type="checkbox" id="cFastTape"> Ускорять загрузку</label>
         <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></div>
       <progress id="tapeProg" max="1" value="0"></progress>

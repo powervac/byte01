@@ -570,16 +570,60 @@ class Byte01 {
   }
 
   // ---- snapshots ----
+  // SNA: 48K = 27 bytes of registers + 48K, PC is on the stack. 128K = the same, then PC, port #7FFD,
+  // TR-DOS flag and the remaining RAM pages. «Байт-01» has its own ports: 4 more bytes at the end
+  // (#B1, config, screen mode, TR-DOS), so its snapshots open only here.
+  static snapshotModel(d) {              // 'byte01', 'byte128', or null (48K — loads into any model)
+    if (d.length === 131107 && d[131103] === 0xb1) return 'byte01';
+    return d.length === 131103 || d.length === 147487 ? 'byte128' : null;
+  }
+  saveSNA() {
+    const c = this.cpu, b01 = this.model === 'byte01', is128 = this.model !== 'byte';
+    const pc = c.halted ? (c.pc - 1) & 0xffff : c.pc;       // a halted CPU executes HALT again
+    const sp = is128 ? c.sp : (c.sp - 2) & 0xffff;
+    const head = [c.i, c.l_, c.h_, c.e_, c.d_, c.c_, c.b_, c.f_, c.a_, c.l, c.h, c.e, c.d, c.c, c.b,
+      c.iy & 255, c.iy >> 8, c.ix & 255, c.ix >> 8, c.iff2 ? 4 : 0, c.r, c.f, c.a, sp & 255, sp >> 8, c.im, this.border];
+    if (!is128) {
+      const o = new Uint8Array(49179);
+      o.set(head);
+      [1, 2, 3].forEach(k => o.set(this.slots[k], 27 + (k - 1) * 16384));
+      // push PC in the saved copy only, the running machine is not touched
+      [pc & 255, pc >> 8].forEach((v, k) => { const a = (sp + k) & 0xffff; if (a >= 0x4000) o[27 + a - 0x4000] = v; });
+      return o;
+    }
+    const p7ffd = b01 ? 0 : this.p7ffd, top = p7ffd & 7;
+    const rest = [0, 1, 2, 3, 4, 5, 6, 7].filter(n => n !== 5 && n !== 2 && n !== top);
+    const o = new Uint8Array(49183 + rest.length * 16384 + (b01 ? 4 : 0));
+    o.set(head);
+    [5, 2, top].forEach((n, k) => o.set(this.pages[n], 27 + k * 16384));
+    o.set([pc & 255, pc >> 8, p7ffd, this.dosActive ? 1 : 0], 49179);
+    rest.forEach((n, k) => o.set(this.pages[n], 49183 + k * 16384));
+    if (b01) o.set([0xb1, this.config, this.screenMode, this.trdosActive ? 1 : 0], o.length - 4);
+    return o;
+  }
   loadSNA(d) {
     this.reset(); this.config = 0; this.mapMem();
-    const c = this.cpu;
+    const c = this.cpu, is128 = Byte01.snapshotModel(d) !== null && this.model !== 'byte';
     c.i = d[0]; c.l_ = d[1]; c.h_ = d[2]; c.e_ = d[3]; c.d_ = d[4]; c.c_ = d[5]; c.b_ = d[6]; c.f_ = d[7]; c.a_ = d[8];
     c.l = d[9]; c.h = d[10]; c.e = d[11]; c.d = d[12]; c.c = d[13]; c.b = d[14];
     c.iy = d[15] | (d[16] << 8); c.ix = d[17] | (d[18] << 8);
     c.iff1 = c.iff2 = (d[19] & 4) ? 1 : 0; c.r = d[20]; c.f = d[21]; c.a = d[22];
     c.sp = d[23] | (d[24] << 8); c.im = d[25] & 3; this.border = d[26] & 7;
+    if (is128) {
+      const top = d[49181] & 7;
+      [5, 2, top].forEach((n, k) => this.pages[n].set(d.subarray(27 + k * 16384, 27 + (k + 1) * 16384)));
+      [0, 1, 2, 3, 4, 5, 6, 7].filter(n => n !== 5 && n !== 2 && n !== top)
+        .forEach((n, k) => this.pages[n].set(d.subarray(49183 + k * 16384, 49183 + (k + 1) * 16384)));
+      c.pc = d[49179] | (d[49180] << 8);
+      if (this.model === 'byte128') { this.p7ffd = d[49181]; this.dosActive = !!d[49182]; }
+      else { this.config = d[131104]; this.screenMode = d[131105]; this.trdosActive = !!d[131106]; }
+      this.mapMem();
+      return;
+    }
+    // a 48K snapshot on the 128K machine: 48 BASIC ROM, paging locked
+    if (this.model === 'byte128') { this.p7ffd = 0x30; this.mapMem(); }
     for (let i = 0; i < 49152; i++) this.slots[1 + (i >> 14)][i & 0x3fff] = d[27 + i];
-    c.pc = this.read(c.sp) | (this.read(c.sp + 1) << 8); c.sp = (c.sp + 2) & 0xffff;
+    c.pc = this.read(c.sp) | (this.read((c.sp + 1) & 0xffff) << 8); c.sp = (c.sp + 2) & 0xffff;
   }
   loadZ80(d) {
     this.reset(); this.config = 0; this.mapMem();

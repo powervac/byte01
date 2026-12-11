@@ -18,7 +18,6 @@
     ['byte01.trd', 'TR-DOS: программы для Байт-01 (TRD)'],
   ];
   for (const sel of [$('selA'), $('selB')]) for (const [v, t] of DISKS) sel.add(new Option(t, v));
-  $('selA').value = 'cpm_sys.kdi';
 
   // system disks that carry TR-DOS (loaded via menu item 2); the last one chosen for A: is used
   // by «Сброс в TR-DOS» and by the TRD/SCL autostart
@@ -61,7 +60,6 @@
     sel.add(new Option(name, key));
     sel.value = key;
   };
-  await insert(0, 'cpm_sys.kdi');
   $('selA').onchange = () => insert(0, $('selA').value);
   $('selB').onchange = () => insert(1, $('selB').value);
   const fileTo = (inp, drv, sel) => inp.onchange = async () => {
@@ -78,7 +76,12 @@
   // ---- tape / snapshots ----
   const openMedia = async (name, buf) => {
     const d = new Uint8Array(buf);
-    if (/\.sna$/i.test(name)) m.loadSNA(d);
+    if (/\.sna$/i.test(name)) {
+      const need = Byte01.snapshotModel(d);      // a 128K snapshot switches the model if needed
+      if (need && m.model !== need) { $('selModel').value = need; await $('selModel').onchange(); }
+      if (need && m.model !== need) return;      // its ROMs are missing
+      m.auto = null; m.loadSNA(d); scr.focus();
+    }
     else if (/\.z80$/i.test(name)) m.loadZ80(d);
     else if (/\.tap$/i.test(name)) { m.tape = new Tape(d, name); $('tapeName').textContent = name + ' — блоков: ' + m.tape.blocks.length; }
     else if (/\.wav$/i.test(name)) {
@@ -88,6 +91,13 @@
     else if (/\.(kdi|trd|scl|img)$/i.test(name)) await insertFile(0, $('selA'), name, buf);
   };
   $('fTape').onchange = async () => { const f = $('fTape').files[0]; if (f) await openMedia(f.name, await f.arrayBuffer()); $('fTape').value = ''; };
+  $('bSaveSnap').onclick = () => {
+    if (m.auto) return;                          // TR-DOS is still being started
+    const stamp = new Date().toLocaleString('sv').replace(/\D/g, '');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m.saveSNA()]));
+    a.download = `${curSel}-${stamp}.sna`; a.click();
+    scr.focus();
+  };
   $('bPlay').onclick = () => m.tape && m.tape.play(m.totalT());
   $('bStop').onclick = () => m.tape && m.tape.stop();
   $('bRew').onclick = () => m.tape && m.tape.rewind();
@@ -113,6 +123,7 @@
     byte128: ['ПЭВМ «Байт» 128К', '«Байт» с расширением 128К: порт #7FFD · ПЗУ ZX Spectrum 128 · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
     byte128p: ['ПЭВМ «Байт» 128К + ПЛИС', '«Байт» 128К с переделкой на ПЛИС: тумблер «Пентагон» — без торможения, кадр 71680 тактов'],
   };
+  const b01Needed = (model) => model === 'byte01' && !m.fdc.drives[0];
   $('selModel').onchange = async () => {
     const sel = $('selModel').value, plis = sel === 'byte128p', model = plis ? 'byte128' : sel;
     m.auto = null;
@@ -132,6 +143,8 @@
     }
     m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
     curSel = sel;
+    // «Байт-01» boots from its system disk, so give it one if drive A: is empty
+    if (b01Needed(model)) { $('selA').value = 'cpm_sys.kdi'; await insert(0, 'cpm_sys.kdi'); }
     $('lPlis').hidden = !plis;
     m.setPlis(plis && $('cPlis').checked);
     fitScreen();
@@ -275,7 +288,13 @@
     }
     requestAnimationFrame(loop);
   }
+  // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
+  // may restore the old choice on reload)
   m.reset(false);
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true;
+  await $('selModel').onchange();
+  if (m.model === 'byte128') m.resetTrdos();
+  last = performance.now();
   requestAnimationFrame(loop);
   scr.focus();
 })();
