@@ -2,8 +2,8 @@
 (async function () {
   const $ = (id) => document.getElementById(id);
   const get = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer());
-  const [rom, lineProm, frameProm] = await Promise.all([get('roms/Byte01.rom'), get('roms/DD9_RT5.rom'), get('roms/DD10_RT5.rom')]);
-  const m = new Byte01({ rom, lineProm, frameProm });
+  const [rom, lineProm, frameProm, pentProm] = await Promise.all(['roms/Byte01.rom', 'roms/DD9_RT5.rom', 'roms/DD10_RT5.rom', 'roms/DD11_RT5_pentagon.rom'].map(get));
+  const m = new Byte01({ rom, lineProm, frameProm, pentProm });
   m.setPalette();
   window.machine = m;
 
@@ -102,16 +102,19 @@
   let paused = false;
   $('bReset').onclick = () => { m.auto = null; m.reset(false); scr.focus(); };
   $('bBasic').onclick = () => { m.auto = null; m.reset(true); scr.focus(); };
-  // ---- model: «Байт-01» / «Байт» (with the «Совмест.» button) ----
+  // ---- model: «Байт» / «Байт» 128К / «Байт» 128К with the CPLD mod / «Байт-01» ----
+  // 'byte128p' is the 'byte128' machine plus the mod
+  let curSel = 'byte01';
   let byteRoms = null;
   let roms128 = null;
   const HEAD = {
     byte01: ['ПЭВМ «Байт-01»', 'БЭМЗ, 1992 · Z80 3.5 МГц · 128К ОЗУ · КВУ с дисководом · данные и ПЗУ: zxbyte.org'],
     byte: ['ПЭВМ «Байт»', 'БЭМЗ, 1989–1996 · Z80 3.5 МГц · 48К ОЗУ · кнопка «Совмест.» · AY-3-8912 · данные и ПЗУ: zxbyte.org'],
     byte128: ['ПЭВМ «Байт» 128К', '«Байт» с расширением 128К: порт #7FFD · ПЗУ ZX Spectrum 128 · Beta Disk, TR-DOS 5.04T · AY-3-8912'],
+    byte128p: ['ПЭВМ «Байт» 128К + ПЛИС', '«Байт» 128К с переделкой на ПЛИС: тумблер «Пентагон» — без торможения, кадр 71680 тактов'],
   };
   $('selModel').onchange = async () => {
-    const model = $('selModel').value;
+    const sel = $('selModel').value, plis = sel === 'byte128p', model = plis ? 'byte128' : sel;
     m.auto = null;
     if (model === 'byte128' && !roms128) {
       const files = ['roms/byte128/128-0.rom', 'roms/byte128/128-1.rom', 'roms/byte128/trdos504t.rom'];
@@ -119,7 +122,7 @@
       const miss = files.filter((f, i) => !rs[i] || rs[i].byteLength !== 16384);
       if (miss.length) {
         alert('Для «Байт» 128К нужны ПЗУ (по 16 КБ):\n' + miss.join('\n'));
-        $('selModel').value = m.model; return;
+        $('selModel').value = curSel; return;
       }
       roms128 = { rom0: new Uint8Array(rs[0]), rom1: new Uint8Array(rs[1]), dos: new Uint8Array(rs[2]) };
     }
@@ -128,13 +131,17 @@
       byteRoms = { rom, dd66, dd71 };
     }
     m.setModel(model, model === 'byte128' ? roms128 : byteRoms);
+    curSel = sel;
+    $('lPlis').hidden = !plis;
+    m.setPlis(plis && $('cPlis').checked);
+    fitScreen();
     const b = model === 'byte', b01 = model === 'byte01';
     if (!b) $('cCompat').checked = false; else m.compat = $('cCompat').checked;
     $('cKvu').checked = b01; $('cKvu').disabled = !b01;
     $('bNmi').disabled = !b01; $('bBasic').disabled = b; $('bTrdos').disabled = b;
     $('bBasic').textContent = model === 'byte128' ? 'Сброс в Бейсик 48' : 'Сброс в Бейсик';
-    document.querySelector('header h1, h1').textContent = HEAD[model][0];
-    document.querySelector('header span').textContent = HEAD[model][1];
+    document.querySelector('header h1, h1').textContent = HEAD[sel][0];
+    document.querySelector('header span').textContent = HEAD[sel][1];
     scr.focus();
   };
   $('cCompat').onchange = async () => {
@@ -159,8 +166,7 @@
   $('bNmi').onclick = () => { m.nmiButton(); scr.focus(); };
   $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Пуск' : 'Пауза'; };
   $('cSound').onchange = () => { m.soundOn = $('cSound').checked; };
-  $('cNoWait').onchange = () => { m.noContention = $('cNoWait').checked; scr.focus(); };
-  m.noContention = $('cNoWait').checked;  // the browser may restore the checkbox on reload
+  $('cPlis').onchange = () => { m.auto = null; m.setPlis($('cPlis').checked); fitScreen(); scr.focus(); };
   $('cKvu').onchange = () => { m.kvu = $('cKvu').checked && m.model === 'byte01'; };
 
   // ---- keyboard ----
@@ -223,13 +229,17 @@
     s.start(audioT); audioT += b.duration;
   };
 
-  // ---- main loop (timed to the real Байт frame rate, 50.08 Hz) ----
+  // ---- main loop (timed to the frame rate of the machine: 50.08 Hz, 48.83 Hz with «Пентагон») ----
   // canvas = the whole unblanked raster: 2 canvas px per 7 MHz pixel, 1 row per TV line
-  scr.width = m.W; scr.height = m.H; scr.style.aspectRatio = `${m.W} / ${m.H * 2}`;
   const ctx = scr.getContext('2d');
-  const img = ctx.createImageData(m.W, m.H);
-  const fb8 = new Uint8ClampedArray(m.fb.buffer);
-  const frameMs = 1000 * m.frameT / 3500000;
+  let img, fb8, frameMs;
+  function fitScreen() {   // the raster size and frame length change with the CPLD mod
+    scr.width = m.W; scr.height = m.H; scr.style.aspectRatio = `${m.W} / ${m.H * 2}`;
+    img = ctx.createImageData(m.W, m.H);
+    fb8 = new Uint8ClampedArray(m.fb.buffer);
+    frameMs = 1000 * m.frameT / 3500000;
+  }
+  fitScreen();
   let turbo = false, acc = 0, last = performance.now(), fpsCount = 0, fpsT = last, fps = 0;
   // fast tape: read on every change, takes effect on the next emulated frame
   let fastTape = $('cFastTape').checked, tapeSpeed = +$('selTapeSpeed').value;

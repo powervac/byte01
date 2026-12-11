@@ -144,6 +144,8 @@ class Byte01 {
     this.kempston = 0;
     this.kvu = true;               // КВУ + адаптер подключены
     this.soundOn = true;
+    this.baseFrameProm = dd11;
+    this.pentProm = opts.pentProm || null; // frame PROM with the «Пентагон» frame, 320 lines
     this.analyzeProms(dd10, dd11);
     this.fb = new Uint32Array(this.W * this.H);
     this.frames = 0;
@@ -244,7 +246,7 @@ class Byte01 {
 
   // contention delay for a T-state starting at t whose address is a (called by the Z80 core)
   wait(t, a) {
-    // noContention: not in the real machine — for programs written for clones without slowdown
+    // noContention: only with the CPLD mod, see setPlis()
     if (this.noContention || (a & 0xc000) !== 0x4000) return 0;
     const FT = this.frameT;
     return this.cdel[t >= FT ? (t - FT) % FT : t < 0 ? 0 : t];
@@ -358,6 +360,15 @@ class Byte01 {
     else if (model === 'byte128') { this.rom0 = roms.rom0; this.rom1 = roms.rom1; this.dosRom = roms.dos; this.kvu = false; }
     else { this.rom = this.rom01; this.kvu = true; }
     this.compat = false; this.screenMode = 0;
+    this.reset(false);
+  }
+  // The CPLD mod (cpld/byte_nowait.v) with its switch on «Пентагон»: no contention, and the second
+  // frame PROM (71680 T). Off = the switch on «обычный», i.e. the unmodified machine. Only the effect
+  // is emulated, not the CPLD signals. Resets the machine, as the real switch requires.
+  setPlis(on) {
+    this.noContention = on;
+    this.analyzeProms(this.lineProm, on ? this.pentProm : this.baseFrameProm);
+    this.fb = new Uint32Array(this.W * this.H);
     this.reset(false);
   }
   // reset with the TR-DOS ROM paged in (as the «reset to TR-DOS» of Beta Disk machines)
