@@ -153,6 +153,9 @@ function matcher(query) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { assemble, matcher };
-else { root.assemble = assemble; root.matcher = matcher; }
+// Several instructions in a row, divided by «;»: LD A,3; LD (*),A -> one matcher for each
+const sequence = (query) => String(query).split(';').map(matcher).filter(Boolean);
+
+if (typeof module !== 'undefined') module.exports = { assemble, matcher, sequence };
+else { root.assemble = assemble; root.matcher = matcher; root.sequence = sequence; }
 })(typeof window !== 'undefined' ? window : globalThis);

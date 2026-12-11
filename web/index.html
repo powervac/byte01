@@ -21,16 +21,27 @@
   label.file input { display:none; }
   .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
   .row[hidden] { display:none; }
+  #more summary { cursor:pointer; color:var(--mut); padding:4px 0; user-select:none; }
+  #more summary:hover { color:var(--fg); }
+  #more[open] summary { margin-bottom:6px; }
   .mut { color:var(--mut); font-size:12px; }
   table.keys { border-collapse:collapse; font-size:12px; width:100%; }
   table.keys td { padding:2px 4px; border-bottom:1px solid #333; } table.keys td:first-child { color:var(--acc); white-space:nowrap; }
   #status { font-family:ui-monospace, monospace; font-size:12px; color:var(--mut); }
   #drop { position:fixed; inset:0; background:#e0a33a33; border:4px dashed var(--acc); display:none; align-items:center; justify-content:center; font-size:28px; }
   progress { width:100%; }
+  #paper { position:fixed; right:12px; top:54px; bottom:12px; width:min(580px, 94vw); display:flex; flex-direction:column; background:var(--panel); border:1px solid #4a515c; border-radius:6px; box-shadow:0 8px 32px #000c; z-index:5; }
+  #paper[hidden] { display:none; }
+  #paper .head { display:flex; gap:6px; align-items:center; padding:8px 10px; }
+  #paper .head span { flex:1; }
+  #paper .roll { flex:1; overflow:auto; padding:0 10px 10px; }
+  #paperCanvas { width:100%; height:auto; aspect-ratio:auto; image-rendering:auto; box-shadow:0 2px 10px #0009; }
   dialog { background:var(--panel); color:var(--fg); border:1px solid #4a515c; border-radius:6px; max-width:520px; width:90%; }
   dialog::backdrop { background:#000a; }
   #chooserList { display:flex; flex-direction:column; gap:4px; max-height:50vh; overflow:auto; margin-bottom:12px; }
   #chooserList button { text-align:left; }
+  #screenWrap:fullscreen { display:flex; align-items:center; justify-content:center; max-width:none; border-radius:0; }
+  #screenWrap:fullscreen canvas { width:min(100vw, calc(100vh * var(--ratio, 1.25))); height:auto; }
   /* side by side: the page itself does not scroll, only the settings on the right; the screen shrinks
      to the window height (77px = header and padding, --ratio is set by fitScreen) */
   @media (min-width: 700px) {
@@ -51,9 +62,11 @@
   <aside>
     <div class="box">
       <h3>Open Content</h3>
-      <div class="row"><label class="file">Open TAP/WAV/SNA/Z80/ZIP…<input type="file" id="fTape" accept=".tap,.wav,.sna,.z80,.zip"></label>
+      <div class="row"><label class="file" title="TAP, TZX, WAV, SNA, Z80, NEX and NXS (Spectrum Next), TRD, SCL, KDI or ZIP. Tapes and snapshots are loaded, disks go into drive A">Open file…<input type="file" id="fTape" multiple accept=".nex,.nxs,.tap,.tzx,.wav,.sna,.z80,.trd,.scl,.kdi,.img,.zip"></label>
         <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
-      <div class="row"><button id="bSaveSnap" title="Save all memory and registers to an .sna file. Load it with the Open button or by dragging it here">Save snapshot (SNA)</button></div>
+      <div class="row"><button id="bSaveSnap" title="Save all memory and registers to an .sna file. Load it with the Open button or by dragging it here">Save snapshot (SNA)</button>
+        <button id="bRecord" title="Record the screen with sound to a video file (MP4). Press again to stop and save it">⏺ Record video</button>
+        <button id="bPrinter" title="Show the paper of the printer. It also appears by itself when a program starts to print">🖨 Printer</button></div>
       <div class="row"><label><input type="checkbox" id="cFastTape"> Fast tape loading</label>
         <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></div>
       <progress id="tapeProg" max="1" value="0"></progress>
@@ -61,25 +74,39 @@
     </div>
     <div class="box">
       <h3>Machine</h3>
-      <div class="row">Model: <select id="selModel"><option value="byte">Byte 48K, original</option><option value="byte128">Byte 128K, extended memory</option><option value="byte128p" selected>Byte 128K + our CPLD</option><option value="byte01">Byte-01 (128K, KVU)</option><option value="byte01p">Byte-01 + port #7FFD</option></select>
+      <div class="row">Model: <select id="selModel"><option value="byte">Byte 48K, original</option><option value="byte128">Byte 128K, extended memory</option><option value="byte128p" selected>Byte 128K + our CPLD</option><option value="byte01">Byte-01 (128K, KVU)</option><option value="byte01p">Byte-01 + port #7FFD</option><option value="next">ZX Spectrum Next (.nex games)</option></select>
 </div>
       <div class="row">
         <button id="bReset" title="Reset: boot the system from the floppy">Reset</button>
         <button id="bBasic" title="Reset straight into BASIC">Reset to BASIC</button>
         <button id="bTrdos" title="Reset into TR-DOS; the disk in A: stays in A:">Reset to TR-DOS</button>
-        <button id="bNmi" title="The interrupt button on the adapter (NMI)">NMI</button>
         <button id="bPause">Pause</button>
+        <button id="bFull" title="Show only the screen of the computer. Also ⌘+Enter or a double click on the screen; Esc goes back">⛶ Full screen</button>
         <button id="bMonitor" title="Shadow monitor: stops the computer and shows the disassembly, registers, memory and hardware breakpoints. Also F10">Monitor</button>
       </div>
       <div class="row">
         <label><input type="checkbox" id="cSound" checked> Sound</label>
-        <label title="The Compatibility button of the Byte: replaces parts of the ROM with code from DD71 using the DD66 map, after port #1F is read. Byte-01 has no such button, so turning it on switches the model to Byte"><input type="checkbox" id="cCompat"> Compat.</label>
         <label><input type="checkbox" id="cTurbo"> Turbo</label>
+        <label title="Kempston joystick on the arrow keys, fire on the right Command (or the right Option). Switch it off to use the arrows as cursor keys. The original Byte 48K has no Kempston port"><input type="checkbox" id="cJoy" checked> Arrows = joystick</label>
+        <label id="lTrdos" title="Disk drive controller with TR-DOS 5.04T. Switching resets the computer"><input type="checkbox" id="cTrdos" checked> TR-DOS (disk drive)</label>
         <label id="lPlis" hidden title="Switch of the CPLD mod. On: no memory contention, 71680 T-states per frame, like the Pentagon. Off: like an ordinary Byte. Switching resets the computer"><input type="checkbox" id="cPlis" checked> Pentagon switch</label>
-        <label><input type="checkbox" id="cKvu" checked> KVU connected</label>
       </div>
       <div class="row">
-        <label id="lTrdos" title="Disk drive controller with TR-DOS 5.04T. Switching resets the computer"><input type="checkbox" id="cTrdos" checked> TR-DOS (disk drive)</label>
+        <button id="bFF" title="Run fast without sound; press again for normal speed">⏩ Fast forward</button>
+        <select id="selFF"><option value="5">×5 — 250 fps</option><option value="10" selected>×10 — 500 fps</option><option value="20">×20 — 1000 fps</option></select>
+      </div>
+      <details id="more">
+        <summary>More settings</summary>
+      <div class="row">
+        <label title="The Compatibility button of the Byte: replaces parts of the ROM with code from DD71 using the DD66 map, after port #1F is read. Byte-01 has no such button, so turning it on switches the model to Byte"><input type="checkbox" id="cCompat"> Compat.</label>
+        <label><input type="checkbox" id="cKvu" checked> KVU connected</label>
+        <button id="bNmi" title="The interrupt button on the adapter (NMI)">NMI</button>
+      </div>
+      <div class="row" id="rowCpld" hidden title="The video memory works through the logic of the real CPLD firmware (byte_nowait.v), signal by signal at 14 MHz. If the firmware has a mistake, the picture or the programs break. Delays of real chips are not modelled">
+        <label><input type="checkbox" id="cCpld"> Run through the ATF1504 firmware</label>
+        <span id="sCpld"></span>
+      </div>
+      <div class="row">
         <label title="Sound chip"><input type="checkbox" id="cAy" checked> AY-3-8910/8912</label>
         <label title="Four channels of digital sound, ports #0F, #1F, #4F, #5F"><input type="checkbox" id="cSd" checked> SounDrive</label>
         <label title="Digital sound through the printer port, port #FB"><input type="checkbox" id="cCovox" checked> LPT-Covox</label>
@@ -110,10 +137,7 @@
       <div class="row" id="lDos" title="Standard: as on the ZX Spectrum. Byte-01: its own TR-DOS from the system disk and its own ports; it needs the Byte-01 memory, so other models do not have it">TR-DOS type:
         <select id="selDos"><option value="beta">standard 5.04T (Beta Disk)</option><option value="kvu">Byte-01 5.01 (own ports)</option><option value="kvu504">Byte-01 5.04 (own ports)</option></select>
       </div>
-      <div class="row">
-        <button id="bFF" title="Run fast without sound; press again for normal speed">⏩ Fast forward</button>
-        <select id="selFF"><option value="5">×5 — 250 fps</option><option value="10" selected>×10 — 500 fps</option><option value="20">×20 — 1000 fps</option></select>
-      </div>
+      </details>
     </div>
     <div class="box">
       <h3>Disk drives</h3>
@@ -128,7 +152,8 @@
         <tr><td>Shift</td><td>Caps Shift</td></tr>
         <tr><td>Ctrl</td><td>Symbol Shift</td></tr>
         <tr><td>Tab</td><td>Symbol Shift + Caps Shift (extended mode)</td></tr>
-        <tr><td>Arrows, Backspace</td><td>cursor, delete</td></tr>
+        <tr><td>Arrows, right ⌘</td><td>Kempston joystick, fire (see “Arrows = joystick”)</td></tr>
+        <tr><td>Arrows, Backspace</td><td>cursor (joystick switched off), delete</td></tr>
         <tr><td>Esc</td><td>Break (CS+Space)</td></tr>
         <tr><td>[ ] ; ' , .</td><td>Cyrillic Х Ъ Ж Э Б Ю (PF1–PF6)</td></tr>
         <tr><td>- = \</td><td>Latin, Latin/Russian, Russian</td></tr>
@@ -146,12 +171,19 @@
   <div id="chooserList"></div>
   <form method="dialog"><button value="">Cancel</button></form>
 </dialog>
-<div id="drop">Drop a file: KDI/TRD/SCL → drive A, TAP/WAV/SNA/Z80 → tape. ZIP works too</div>
+<div id="paper" hidden>
+  <div class="head"><b>Printer</b><span class="mut" id="sPaper"></span>
+    <button id="bPaperSave" title="Save the printed sheet as a picture">Save PNG</button>
+    <button id="bPaperTear" title="Throw the printed sheet away">Tear off</button>
+    <button id="bPaperClose" title="Hide the paper">✕</button></div>
+  <div class="roll" id="paperRoll"><canvas id="paperCanvas"></canvas></div>
+</div>
+<div id="drop">Drop a file: KDI/TRD/SCL → drive A, TAP/TZX/WAV/SNA/Z80 → tape, NEX → Spectrum Next. ZIP works too</div>
 <script>
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
   const v = Date.now();
-  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'byte01.js', 'zip.js', 'disasm.js', 'asm.js', 'monitor.js', 'ui.js'])
+  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'printer.js', 'byte01.js', 'tzx.js', 'next.js', 'cpld.js', 'zip.js', 'disasm.js', 'asm.js', 'monitor.js', 'ui.js'])
     await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
 })();
 </script>

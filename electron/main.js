@@ -23,6 +23,13 @@ function openWindow() {
 }
 
 app.whenReady().then(() => {
+  // macOS may keep showing a cached icon in the Dock after a rebuild, so it is also set here
+  if (app.dock) app.dock.setIcon(path.join(__dirname, 'icon.png'));
+  // the joystick fire is on Cmd, and the Mac hides the release of other keys while Cmd is held
+  if (process.platform === 'darwin') {
+    try { require('./cmdkeys.node').install(); } // native/cmdkeys.m
+    catch (e) { console.error('cmdkeys: ' + e.message); }
+  }
   protocol.handle('app', async (request) => {
     const file = path.join(WEB, decodeURIComponent(new URL(request.url).pathname));
     if (!file.startsWith(WEB + path.sep)) return new Response('', { status: 404 });

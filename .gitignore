@@ -7,3 +7,5 @@ __pycache__/
 # приложение на Electron: скачанные пакеты и готовая сборка
 /node_modules/
 /dist/
+# собирается из native/cmdkeys.m
+/electron/cmdkeys.node

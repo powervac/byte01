@@ -89,39 +89,42 @@ class AY {
     if (sh & 2) this.eatt ^= 15;
     this.ep = 0;
   }
-  // one output sample: run the generators at clock/8 for the sample's duration, average the level
-  sample(rate) {
+  // one step of the generators, at clock/8
+  tick() {
     const r = this.r;
-    this.frac += this.clock / 8 / rate;
-    let n = Math.floor(this.frac); this.frac -= n;
-    let a0 = 0, a1 = 0, a2 = 0;
-    const cnt = n || 1;
-    for (let k = 0; k < cnt; k++) {
-      if (n) {
-        for (let c = 0; c < 3; c++) {
-          const per = (r[c * 2] | (r[c * 2 + 1] << 8)) || 1;
-          if (++this.tc[c] >= per) { this.tc[c] = 0; this.to[c] ^= 1; }
-        }
-        this.half ^= 1;
-        if (!this.half) { // clock/16
-          if (++this.nc >= ((r[6] & 31) || 1)) {
-            this.nc = 0;
-            const bit = (this.lfsr ^ (this.lfsr >> 3)) & 1;
-            this.lfsr = (this.lfsr >> 1) | (bit << 16); this.no = this.lfsr & 1;
-          }
-          if (++this.ec >= ((r[11] | (r[12] << 8)) || 1)) { this.ec = 0; this.envStep(); }
-        }
+    for (let c = 0; c < 3; c++) {
+      const per = (r[c * 2] | (r[c * 2 + 1] << 8)) || 1;
+      if (++this.tc[c] >= per) { this.tc[c] = 0; this.to[c] ^= 1; }
+    }
+    this.half ^= 1;
+    if (!this.half) { // clock/16
+      if (++this.nc >= ((r[6] & 31) || 1)) {
+        this.nc = 0;
+        const bit = (this.lfsr ^ (this.lfsr >> 3)) & 1;
+        this.lfsr = (this.lfsr >> 1) | (bit << 16); this.no = this.lfsr & 1;
       }
+      if (++this.ec >= ((r[11] | (r[12] << 8)) || 1)) { this.ec = 0; this.envStep(); }
+    }
+  }
+  // one output sample: the average level over exactly its duration. A step of the generators rarely
+  // ends where a sample does, so it is shared between the two samples in proportion
+  sample(rate) {
+    const r = this.r, span = this.clock / 8 / rate;
+    let need = span, a0 = 0, a1 = 0, a2 = 0;
+    while (need > 1e-9) {
+      if (this.frac <= 1e-9) { this.tick(); this.frac = 1; }  // frac: what is left of this step
+      const part = Math.min(this.frac, need);
+      this.frac -= part; need -= part;
       const mix = r[7];
       for (let c = 0; c < 3; c++) {
         const on = ((this.to[c] | (mix >> c)) & (this.no | (mix >> (c + 3))) & 1);
         if (!on) continue;
-        const v = AY_VOL[(r[8 + c] & 16) ? this.envVal() : (r[8 + c] & 15)];
+        const v = AY_VOL[(r[8 + c] & 16) ? this.envVal() : (r[8 + c] & 15)] * part;
         if (c === 0) a0 += v; else if (c === 1) a1 += v; else a2 += v;
       }
     }
-    this.ch[0] = a0 / cnt; this.ch[1] = a1 / cnt; this.ch[2] = a2 / cnt;
-    return (a0 + a1 + a2) / cnt;          // all three together
+    this.ch[0] = a0 / span; this.ch[1] = a1 / span; this.ch[2] = a2 / span;
+    return (a0 + a1 + a2) / span;         // all three together
   }
 }
 
@@ -130,6 +133,35 @@ class AY {
 // 7, the shadow screen = its second screen (page 3). Pages 4 and 6 share RAM with its own TR-DOS (6, 7)
 const PAGE_7FFD = [5, 0, 4, 2, 6, 1, 7, 3];
 const hex4 = (v) => v.toString(16).toUpperCase().padStart(4, '0');
+
+// The sound is worked out OVER times finer than it is played, and then brought down through a low-pass
+// filter. Without it the sharp edges of square waves turn into whistles and hiss that are not in the music
+const OVER = 4;
+// the filter: a windowed sinc cutting at 0.43 of the playing rate (about 20 kHz)
+const FIR = (() => {
+  const n = 128, cut = 0.43 / OVER, h = new Float32Array(n);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const x = i - (n - 1) / 2, w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (n - 1));
+    h[i] = Math.sin(2 * Math.PI * cut * x) / (Math.PI * x) * w;
+    sum += h[i];
+  }
+  return h.map((v) => v / sum);
+})();
+// takes OVER times as many samples as it gives; tail keeps the end of the piece before
+function decimate(fine, tail) {
+  const taps = FIR.length, all = new Float32Array(taps + fine.length);
+  all.set(tail); all.set(fine, taps);
+  const out = new Float32Array(fine.length / OVER);
+  for (let i = 0; i < out.length; i++) {
+    const at = i * OVER + OVER;
+    let v = 0;
+    for (let k = 0; k < taps; k++) v += all[at + k] * FIR[k];
+    out[i] = v;
+  }
+  tail.set(all.subarray(all.length - taps));
+  return out;
+}
 
 class Byte01 {
   constructor(opts) {
@@ -163,9 +195,12 @@ class Byte01 {
     this.pit = new PIT();
     this.kbd = new Uint8Array(8).fill(0xff);
     this.kempston = 0;
+    this.printer = root.Printer ? new root.Printer() : null; // printer.js
     this.kvu = true;               // КВУ + адаптер подключены
     this.soundOn = true;
     this.oneT = false;             // test mode: every instruction takes one T-state
+    this.cpld = null;              // the ATF1504 firmware (cpld.js), if asked to run through it
+    this.cpldLive = false;         // it is in the circuit right now
     this.intHz = 0;                // interrupts per second from a timer of their own; 0 = from the video, as built
     this.baseFrameProm = dd11;
     this.pentProm = opts.pentProm || null; // frame PROM with the «Пентагон» frame, 320 lines
@@ -174,6 +209,7 @@ class Byte01 {
     this.noFlicker = true;         // blend the two screens when they are swapped every frame
     this.swapped = false;          // the screen (#7FFD bit 3) was swapped during this frame
     this.swapLog = 0;              // the same for the last 8 frames, one bit each
+    this.skipDraw = false;         // Turbo: run the frame without painting it
     this.frames = 0;
     this.frameBase = 0;            // total T at frame start
     this.tape = null;
@@ -290,6 +326,7 @@ class Byte01 {
     if (q >= qEnd) return;
     const HP = this.HP, fb = this.fb, W = this.W, frame = this.frameProm, pal = this.pal;
     const ev = this.jEv, jAddr = this.jAddr, xOf = this.xOf;
+    const draw = !this.skipDraw;                   // Turbo does not paint the frames nobody sees
     const scr = this.vram;
     const flash = (this.frames >> 4) & 1;          // DD8 Q1
     const m512 = this.screenMode & 0x80;
@@ -302,7 +339,9 @@ class Byte01 {
         this.win = (e & 8) ? 0 : 1;                // DD29.1 /Q
         this.bit = 7;
       }
-      if (e & 6) {
+      if (this.cpldLive) {                         // the firmware fills DD27 and DD28 itself
+        if ((jAddr[(j + 1) % HP] & 7) === 0) this.cpld.run(2 * (q + 1 - this.Q0));
+      } else if (e & 6) {
         const y = cnt & 0xff, col = jAddr[j] >> 3;
         if (e & 2) this.attrLatch = scr[0x1800 + ((y >> 3) << 5) + col];
         if (e & 4) {
@@ -310,7 +349,7 @@ class Byte01 {
           this.pixLatch = scr[off]; this.pixLatch2 = scr[0x2000 + off];
         }
       }
-      if (row >= 0) {
+      if (draw && row >= 0) {
         const x = xOf[j];
         if (x >= 0) {
           const o = row * W + x * 2;
@@ -349,6 +388,7 @@ class Byte01 {
     this.ay.reset(); this.aySynth.reset();
     this.dac.fill(128);
     if (this.gs) this.gs.reset();
+    if (this.printer) this.printer.restart();
     this.border = 0; this.beeper = 0; this.screenMode = 0;
     this.beepLog = [];
     this.cpu.reset();
@@ -361,6 +401,7 @@ class Byte01 {
     this.attr = this.attrLatch = 0; this.win = 0; this.bit = 7;
     this.midFrame = false; this.hit = null; this.skipBreak = false;
     this.intAt = undefined; this.irqDone = false;
+    if (this.cpld) this.cpld.restart();
   }
   // Automatic TR-DOS start for a TRD/SCL disk: the machine boots from the system disk (no TR-DOS
   // ROM on Байт-01), picks «2» (TR-DOS + Байт BASIC) in the menu, then the user's disk goes to A:
@@ -447,6 +488,19 @@ class Byte01 {
   // The standard TR-DOS (Beta Disk: shadow ROM, ports #1F-#FF): an add-on board for «Байт» and «Байт»
   // 128К. «Байт-01» by default uses its own one instead: loaded from the system disk, КВУ ports.
   get beta() { return !!this.dosRom && (this.model === 'byte01' ? this.beta01 : this.trdosOn); }
+  // Run video memory through the firmware of the CPLD mod. It only exists in the machine the
+  // firmware was made for: «Байт» 128К with the «Пентагон» switch on
+  setCpld(board) {
+    this.cpld = board;
+    if (!board) this.wireCpld();
+  }
+  wireCpld() {
+    const on = !!(this.cpld && this.noContention && this.model === 'byte128' && !this.oneT);
+    if (on === this.cpldLive) return;
+    this.cpldLive = on;
+    this.cpu.bus = on ? this.cpld.bus : this;
+    if (on) this.cpld.restart();
+  }
   setAy(on) {
     this.ayOn = on;
     this.ay.reset(); this.aySynth.reset();
@@ -486,7 +540,9 @@ class Byte01 {
     this.vram = this.pages[1];
     const c = this.config;
     let s0 = null, s1 = this.pages[1], s2 = this.pages[4], s3 = this.pages[5];
-    if (c & 1) s0 = this.pages[0];
+    // bit 1 switches both lower banks: #4000 to page 3 and the RAM at #0000 to page 2. The CP/M games
+    // menu lives there (#33) while it copies the Spectrum ROM into page 0 (#31)
+    if (c & 1) s0 = this.pages[(c & 2) ? 2 : 0];
     if (c & 2) s1 = this.pages[3];
     if (this.model === 'byte01' && this.port7ffd) {  // #F0 bits 3 and 4 below still take over #C000
       s3 = this.pages[PAGE_7FFD[this.p7ffd & 7]];
@@ -542,6 +598,7 @@ class Byte01 {
     if (this.gs && (p === 0xb3 || p === 0xbb)) { this.gsSync(); return this.gs.hostRead(p); }
     if (this.kvu) {
       if ((p & 0x9f) === 0x08) return this.fdc.read((p >> 5) & 3);
+      if (p === 0x10 && this.printer) return this.printer.read();
       if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return 0xff; // ВВ55/ВИ53/ВВ51 of the interface block
     }
     if (this.ayOn && (port & 0xc002) === 0xc000) return this.ay.r[this.ay.sel];         // AY #FFFD
@@ -557,7 +614,7 @@ class Byte01 {
     for (let r = 0; r < 8; r++) if (!(hi & (1 << r))) v &= this.kbd[r];
     if (this.holdKeysFrames > 0 && !(hi & 2)) v &= ~0x0e; // Ы В А
     v &= ~0x40;
-    if (this.tape && this.tape.ear(this.totalT(), this.cpu.pc)) v |= 0x40;
+    if (this.tape && this.tape.ear(this.totalT(), this.cpu.pc, this.model === 'byte128' && !(this.p7ffd & 0x20))) v |= 0x40;
     return v;
   }
   // #7FFD: A15=0, A1=0, and with «pagingA0» also A0=1. Without A0 the even ports of the border
@@ -585,6 +642,8 @@ class Byte01 {
       if (p === 0xf0) { this.config = v; this.mapMem(); return; }
       if ((p & 0x9f) === 0x08) { this.fdc.write((p >> 5) & 3, v); return; }
       if ((p & 0x9f) === 0x09) { this.fdc.writeSys(v); return; }
+      // the printer's ВВ55, #10/#30/#50/#70. These ports are even, so #30-#70 also colour the border below
+      if ((p & 0x9f) === 0x10 && this.printer) this.printer.write((p >> 5) & 3, v);
       if ((p & 0xf0) === 0x10 && (p & 0x0f) < 4) return;
     }
     if ((p & 0x35) === 0x05 && this.model === 'byte01') { this.renderTo(this.cpu.tstates); this.screenMode = v; return; }
@@ -645,6 +704,7 @@ class Byte01 {
   }
   beginFrame() {
     if (this.auto) this.autoStep();
+    this.wireCpld();
     this.midFrame = true;
     if (!this.intHz) this.irqDone = false;
     if (!this.prevFb || this.prevFb.length !== this.fb.length) this.prevFb = new Uint32Array(this.fb.length);
@@ -686,6 +746,7 @@ class Byte01 {
     this.midFrame = false;
     if (this.gs) this.gsSync();
     this.renderTo(FT);
+    if (this.cpldLive) this.cpld.endFrame();
     this.swapLog = ((this.swapLog << 1) | (this.swapped ? 1 : 0)) & 0xff;
     this.rq -= this.FP;
     cpu.tstates -= FT;
@@ -745,8 +806,8 @@ class Byte01 {
     const FT = this.frameT;
     const n = Math.round(rate * FT / 3500000 + (this.audioFrac || 0));
     this.audioFrac = (rate * FT / 3500000 + (this.audioFrac || 0)) - n;
-    const out = new Float32Array(n);      // left channel; the right one goes along as out.right
-    const right = out.right = new Float32Array(n);
+    const N = n * OVER;
+    const out = new Float32Array(N), right = new Float32Array(N); // fine samples, left and right
     // stereo: a «side» source is loud in its own ear and quiet in the other; mono: both ears the same
     const mix = this.stereo === 'mono' ? 1 : this.mix, near = 2 - mix, far = mix;
     const [ayL, ayC, ayR] = this.stereo === 'abc' ? [0, 1, 2] : [0, 2, 1];
@@ -759,12 +820,12 @@ class Byte01 {
     pit.ch.forEach((c, i) => Object.assign(c, this.pitStart[i]));
     // The sound chips have their own clocks: their pitch follows the speed the samples are played
     // at (toneRate), even when «60 fps» runs the computer faster and a frame gives fewer samples
-    const tone = this.toneRate || rate;
+    const tone = (this.toneRate || rate) * OVER;
     const tickPerSample = 2000000 / tone;
     // tape signal is heard through the speaker while it plays (as the EAR input on the Spectrum)
     const tapeOn = this.tape && this.tapeSound !== false && this.tape.playing, tape0 = this.frameBase - FT;
-    for (let i = 0; i < n; i++) {
-      const T = i * FT / n;
+    for (let i = 0; i < N; i++) {
+      const T = i * FT / N;
       while (li < log.length && log[li][0] <= T) {
         const e = log[li++];
         if (e[1] === 'b') beep = e[2];
@@ -774,13 +835,14 @@ class Byte01 {
       // in the middle: speaker, ВИ53, Covox, tape
       let v = beep ? 0.35 : 0;
       for (let ch = 0; ch < 3; ch++) v += pit.level(ch, tickPerSample) * 0.15;
-      v += (this.dac[4] - 128) / 128 * 0.4;
+      const loud = this.dacGain || 1;
+      v += (this.dac[4] - 128) / 128 * 0.4 * loud;
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
       // AY: one channel on each side and one in the middle
       this.aySynth.sample(tone);
       const a = this.aySynth.ch, centre = a[ayC];
       // SounDrive: A, B left, C, D right. General Sound: channels 1, 2 left, 3, 4 right
-      const d = this.dac, sdL = (d[0] + d[1] - 256) / 128 * 0.15, sdR = (d[2] + d[3] - 256) / 128 * 0.15;
+      const d = this.dac, sdL = (d[0] + d[1] - 256) / 128 * 0.15 * loud, sdR = (d[2] + d[3] - 256) / 128 * 0.15 * loud;
       const sideL = a[ayL] * 0.25 + sdL + gsL * 0.45, sideR = a[ayR] * 0.25 + sdR + gsR * 0.45;
       const mid = v + centre * 0.25;
       out[i] = this.soundOn ? mid + (sideL * near + sideR * far) : 0;
@@ -788,7 +850,10 @@ class Byte01 {
     }
     // writes that came after the last sample
     while (li < log.length) this.soundWrite(log[li++]);
-    return out;
+    const tails = this.firTails || (this.firTails = [new Float32Array(FIR.length), new Float32Array(FIR.length)]);
+    const left = decimate(out, tails[0]);
+    left.right = decimate(right, tails[1]);   // the right channel goes along with the left one
+    return left;
   }
 
   setPalette(fmtRGBA) { // little-endian ABGR for ImageData
@@ -967,19 +1032,28 @@ class Tape {
     t.wavInfo = `${fmt.rate} Hz, ${fmt.bits} bit, ${(n / fmt.rate).toFixed(1)} s`;
     return t;
   }
-  play(T) { if (!this.playing) { this.playing = true; this.startT = T - (this.pos > 0 ? this.edges[this.pos - 1] : 0); } }
+  play(T) {
+    if (this.playing) return;
+    this.playing = true;
+    this.startT = T - (this.resumeAt || (this.pos > 0 ? this.edges[this.pos - 1] : 0));
+    this.resumeAt = 0;
+  }
   stop() { this.playing = false; }
-  rewind() { this.playing = false; this.pos = 0; }
-  levelAt(T) {
+  rewind() { this.playing = false; this.pos = 0; this.passed = 0; this.resumeAt = 0; }
+  levelAt(T, is128) {
     if (!this.playing) return 0;
-    const rel = T - this.startT;
+    let rel = T - this.startT;
+    // a TZX tape may stop by itself between the parts of a program; some of these places are for 48K only
+    const halt = this.stops && this.stops.find((s) => s.t > (this.passed || 0) && s.t <= rel && !(s.only48 && is128));
+    if (halt) rel = halt.t;
     while (this.pos < this.edges.length && this.edges[this.pos] <= rel) this.pos++;
-    if (this.pos >= this.edges.length) { this.playing = false; this.pos = 0; return 0; }
+    if (this.pos >= this.edges.length) { this.rewind(); return 0; }
+    if (halt) { this.playing = false; this.resumeAt = this.passed = halt.t; }
     return this.pos & 1;
   }
-  ear(T, pc) {
+  ear(T, pc, is128) {
     if (!this.playing && this.autoStart && pc >= 0x0556 && pc < 0x0610 && this.pos < this.edges.length) this.play(T);
-    return this.levelAt(T);
+    return this.levelAt(T, is128);
   }
   levelOf(T) { // level at absolute T without moving the read position; -1 when not playing
     if (!this.playing) return -1;

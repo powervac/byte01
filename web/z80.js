@@ -41,7 +41,9 @@ class Z80 {
   fetch() {
     const pc = this.pc;
     this.ts(pc); this.tstates += 1;
+    this.m1 = true;                  // /M1: the machine may need to know it is an opcode fetch
     const op = this.bus.read(pc);
+    this.m1 = false;
     this.pc = (pc + 1) & 0xffff;
     this.ts(this.ir); this.tstates += 1; this.incR();
     return op;
@@ -148,7 +150,8 @@ class Z80 {
     this.internal(this.ir, 1);
     this.push(this.pc); this.pc = 0x66;
   }
-  irq() {
+  // bus: the byte the interrupting device puts on the data bus, used in IM 2
+  irq(bus = 0xff) {
     if (!this.iff1 || this.eiDelay) return false;
     this.halted = false;
     this.iff1 = this.iff2 = 0;
@@ -156,7 +159,7 @@ class Z80 {
     this.internal(this.pc, 4); this.ts(this.ir); this.tstates += 1; this.incR();
     this.internal(this.ir, 1);
     this.push(this.pc);
-    if (this.im === 2) this.pc = this.rd16((this.i << 8) | 0xff);
+    if (this.im === 2) this.pc = this.rd16((this.i << 8) | bus);
     else this.pc = 0x38;
     return true;
   }
@@ -304,7 +307,62 @@ class Z80 {
     if (z !== 6) this.setR(z, 0, r);
   }
 
+  // The extra instructions of the Spectrum Next processor (Z80N), only with this.z80n set.
+  // True if op is one of them. Times are the documented ones, 8 T of the two fetches included
+  execZ80N(op) {
+    const idle = (n) => this.internal(this.ir, n);
+    const shift = this.b & 31;
+    switch (op) {
+      case 0x23: this.a = ((this.a << 4) | (this.a >> 4)) & 255; return true;           // SWAPNIB
+      case 0x24: { let v = 0; for (let i = 0; i < 8; i++) v |= ((this.a >> i) & 1) << (7 - i); this.a = v; return true; } // MIRROR A
+      case 0x27: this.f = SZP[this.a & this.imm()] | HF; return true;                    // TEST n
+      case 0x28: this.de = (this.de << shift) & 0xffff; return true;                     // BSLA DE,B
+      case 0x29: this.de = (((this.de << 16) >> 16) >> shift) & 0xffff; return true;     // BSRA
+      case 0x2a: this.de = (this.de >>> shift) & 0xffff; return true;                    // BSRL
+      case 0x2b: this.de = ~((~this.de & 0xffff) >>> shift) & 0xffff; return true;       // BSRF
+      case 0x2c: { const n = this.b & 15, v = this.de; this.de = ((v << n) | (v >> (16 - n))) & 0xffff; return true; } // BRLC
+      case 0x30: this.de = this.d * this.e; return true;                                 // MUL D,E
+      case 0x31: this.hl = (this.hl + this.a) & 0xffff; return true;                     // ADD HL,A
+      case 0x32: this.de = (this.de + this.a) & 0xffff; return true;
+      case 0x33: this.bc = (this.bc + this.a) & 0xffff; return true;
+      case 0x34: this.hl = (this.hl + this.imm16()) & 0xffff; idle(2); return true;      // ADD HL,nn
+      case 0x35: this.de = (this.de + this.imm16()) & 0xffff; idle(2); return true;
+      case 0x36: this.bc = (this.bc + this.imm16()) & 0xffff; idle(2); return true;
+      case 0x8a: { const h = this.imm(), l = this.imm(); idle(3); this.push((h << 8) | l); return true; } // PUSH nn (high byte first)
+      case 0x90: { const v = this.rd(this.hl); this.hl = (this.hl + 1) & 0xffff; this.ioOut(this.bc, v); idle(1); return true; } // OUTINB
+      case 0x91: { const r = this.imm(), v = this.imm(); idle(6); this.bus.nextreg(r, v); return true; } // NEXTREG r,n
+      case 0x92: { const r = this.imm(); idle(6); this.bus.nextreg(r, this.a); return true; }            // NEXTREG r,A
+      case 0x93: {                                                                       // PIXELDN
+        const v = this.hl;
+        if ((v & 0x0700) !== 0x0700) this.hl = (v + 0x100) & 0xffff;
+        else if ((v & 0xe0) !== 0xe0) this.hl = (v & 0xf8ff) + 0x20;
+        else this.hl = ((v & 0xf81f) + 0x0800) & 0xffff;
+        return true; }
+      case 0x94: this.hl = (0x4000 + ((this.d & 0xc0) << 5) + ((this.d & 7) << 8) + ((this.d & 0x38) << 2) + (this.e >> 3)) & 0xffff; return true; // PIXELAD
+      case 0x95: this.a = 0x80 >> (this.e & 7); return true;                             // SETAE
+      case 0x98: { const v = this.ioIn(this.bc); this.pc = ((this.pc & 0xc000) + (v << 6)) & 0xffff; idle(1); return true; } // JP (C)
+      case 0xa4: case 0xac: case 0xb4: case 0xbc: {                                      // LDIX LDDX LDIRX LDDRX
+        const v = this.rd(this.hl), de = this.de;
+        if (v !== this.a) this.wr(de, v); else idle(3);
+        idle(2);
+        this.hl = (this.hl + (op & 8 ? -1 : 1)) & 0xffff;
+        this.de = (de + 1) & 0xffff; this.bc = (this.bc - 1) & 0xffff;
+        if ((op & 0x10) && this.bc) { idle(5); this.pc = (this.pc - 2) & 0xffff; }
+        return true; }
+      case 0xa5: { this.wr(this.de, this.rd(this.hl)); this.l = (this.l + 1) & 255; this.d = this.inc8(this.d); return true; } // LDWS
+      case 0xb7: {                                                                       // LDPIRX: fill with an 8 byte pattern
+        const v = this.rd((this.hl & 0xfff8) | (this.e & 7)), de = this.de;
+        if (v !== this.a) this.wr(de, v); else idle(3);
+        idle(2);
+        this.de = (de + 1) & 0xffff; this.bc = (this.bc - 1) & 0xffff;
+        if (this.bc) { idle(5); this.pc = (this.pc - 2) & 0xffff; }
+        return true; }
+    }
+    return false;
+  }
+
   execED(op) {
+    if (this.z80n && this.execZ80N(op)) return;
     const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
     if (x === 1) {
       switch (z) {

@@ -1,6 +1,7 @@
 'use strict';
 // Reading ZIP archives: stored and deflate entries (the browser does the inflating).
-// zipEntries(bytes) -> [{ name, read: () => Promise<Uint8Array> }]; name is without folders.
+// zipEntries(bytes) -> [{ name, dir, read: () => Promise<Uint8Array> }]; name is without folders,
+// dir is the folder it lies in ('' or ending with «/»).
 function zipEntries(d) {
   const u16 = (i) => d[i] | (d[i + 1] << 8);
   const u32 = (i) => (u16(i) | (u16(i + 2) << 16)) >>> 0;
@@ -21,6 +22,7 @@ function zipEntries(d) {
     const name = path.split('/').pop();
     list.push({
       name,
+      dir: path.slice(0, path.length - name.length),
       read: async () => {
         if (flags & 1) throw new Error(name + ': the archive is password protected');
         if (size > 64 << 20) throw new Error(name + ': the file is too big');

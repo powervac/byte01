@@ -130,7 +130,7 @@ const HTML = `
   <section class="card dis">
     <h3>Disassembly <small>double-click to change</small><div class="tools"><input id="monGoto" placeholder="address" spellcheck="false"><button data-do="follow">Go to PC</button></div></h3>
     <div class="row find">
-      <input id="monFind" placeholder="find:  LD A,*    OUT (*),A    CALL 3D*" spellcheck="false" title="Search the whole memory for an instruction; * stands for anything. Enter: next, Shift+Enter: previous">
+      <input id="monFind" placeholder="find:  LD A,*    CALL 3D*    LD A,3; LD (*),A" spellcheck="false" title="Search the whole memory for an instruction, or several in a row divided by «;». * stands for anything. Enter: next, Shift+Enter: previous">
       <button data-do="prev" title="Previous match (Shift+Enter)">▲</button><button data-do="next" title="Next match (Enter)">▼</button>
       <span id="monFound"></span>
     </div>
@@ -289,11 +289,24 @@ function createMonitor(m, hooks) {
     input.addEventListener('blur', () => { if (input.isConnected) drawDump(); });
   }
 
-  // all addresses whose instruction fits the pattern, in the memory the processor sees now
+  // all addresses where instructions fitting the pattern start, in the memory the processor sees now;
+  // every line of a match is highlighted
   function search() {
-    const fits = root.matcher($('monFind').value), list = [];
-    if (fits) for (let a = 0; a < 0x10000; a++) if (fits(root.disasm(read, a).text)) list.push(a);
-    found = new Set(list);
+    const want = root.sequence($('monFind').value), list = [];
+    found = new Set();
+    for (let a = 0; want.length && a < 0x10000; a++) {
+      const lines = [];
+      let at = a;
+      for (const fits of want) {
+        const d = root.disasm(read, at);
+        if (!fits(d.text)) break;
+        lines.push(at);
+        at = (at + d.len) & 0xffff;
+      }
+      if (lines.length < want.length) continue;
+      list.push(a);
+      for (const line of lines) found.add(line);
+    }
     return list;
   }
   // go to the match after (dir = 1) or before (dir = -1) the selected line; from = start with it
@@ -322,8 +335,9 @@ function createMonitor(m, hooks) {
     const field = (name, v) => `<label class="r${before[name] !== undefined && before[name] !== v ? ' changed' : ''}"><span>${name}</span><input class="mono" data-reg="${name}" value="${v}" maxlength="5" spellcheck="false"></label>`;
     $('monRegs').innerHTML = REGS.map(([name]) => field(name, now[name])).join('');
     $('monFlags').innerHTML = FLAGS.map(([n, bit]) => `<button data-flag="${bit}" class="${c.f & bit ? 'set' : ''}" title="Click to change">${n}</button>`).join('');
-    const line = Math.floor(c.tstates / m.lineT);
-    const paging = m.model === 'byte128' ? `#7FFD = ${h2(m.p7ffd)}${m.dosActive ? ' · TR-DOS ROM' : ''}`
+    const line = Math.floor(c.tstates / (m.next ? m.info.lineT * m.next.mult : m.lineT));
+    const paging = m.next ? `8K pages ${Array.from(m.next.mmu).join(' ')} · ${3.5 * m.next.mult} MHz`
+      : m.model === 'byte128' ? `#7FFD = ${h2(m.p7ffd)}${m.dosActive ? ' · TR-DOS ROM' : ''}`
       : `#F0 = ${h2(m.config)}${m.port7ffd ? ' · #7FFD = ' + h2(m.p7ffd) : ''}${m.dosActive || m.trdosActive ? ' · TR-DOS' : ''}`;
     const chip = (t) => `<span>${t}</span>`;
     $('monInfo').innerHTML = [`I <b>${h2(c.i)}</b>`, `R <b>${h2(c.r)}</b>`, `IM <b>${c.im}</b>`, `interrupts <b>${c.iff1 ? 'on' : 'off'}</b>`]

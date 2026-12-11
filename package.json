@@ -7,7 +7,9 @@
   "private": true,
   "main": "electron/main.js",
   "scripts": {
+    "prestart": "sh native/build.sh",
     "start": "electron .",
+    "prebuild": "cp cpld/byte_nowait.v web/byte_nowait.v && sh native/build.sh",
     "build": "electron-builder --mac dir"
   },
   "build": {
@@ -18,12 +20,16 @@
       "web/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "electron/cmdkeys.node"
+    ],
     "directories": {
       "output": "dist"
     },
     "mac": {
       "identity": null,
-      "category": "public.app-category.games"
+      "category": "public.app-category.games",
+      "icon": "electron/icon.png"
     }
   },
   "devDependencies": {
