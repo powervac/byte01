@@ -116,10 +116,39 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d.data])); a.download = d.name.replace(/(\.\w+)?$/, '$1'); a.click();
   };
 
+  // ---- Next games are remembered in the browser: a snapshot (.nxs) then finds its game by itself ----
+  const gameDb = () => new Promise((ok, no) => {
+    if (!window.indexedDB) return no(new Error('no storage'));
+    const r = indexedDB.open('byte-next-games', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('games');
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+  const gameKey = (n) => n.toLowerCase();
+  const rememberGame = async (name, data, beside) => {
+    try {
+      const db = await gameDb();
+      await new Promise((ok, no) => {
+        const t = db.transaction('games', 'readwrite');
+        t.objectStore('games').put({ name, data, beside: beside.map((f) => ({ name: f.name, data: f.data })) }, gameKey(name));
+        t.oncomplete = ok; t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+      });
+      db.close();
+    } catch (e) { console.warn('the game was not remembered:', e && e.message); }   // private mode or no room: not important
+  };
+  const recallGame = async (name) => {
+    try {
+      const db = await gameDb();
+      const rec = await new Promise((ok, no) => { const q = db.transaction('games').objectStore('games').get(gameKey(name)); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+      db.close();
+      return rec || null;
+    } catch (e) { return null; }
+  };
+
   // ---- tape / snapshots ----
   // beside: the other files that came with this one (in the ZIP, or chosen together with it); for a
   // Next game they are its SD card
-  const openMedia = async (name, buf, beside = []) => {
+  let lastNex = null;                           // the Next game in the machine: Reset starts it again
+  const openMedia = async (name, buf, beside = [], retry = false) => {
     if (/\.zip$/i.test(name)) {
       const file = await unzip(name, buf, ANY_FILE);
       if (!file) return;
@@ -148,11 +177,11 @@
       m.next.self = name.toLowerCase();
       m.next.onMissing = (wanted) => {
         // saved games, records and settings are not there before the first save: nothing to say
-        if (/\.(sav|save|hi|hsc|scr|sco|cfg|ini|opt)$/i.test(wanted)) return;
+        if (/\.(sav|save|hi|hsc|scr|sco|cfg|ini|opt)$/i.test(wanted) || /score|^hi[-_ ]/i.test(wanted)) return;
         m.next.onMissing = null;                 // say it once
         setTimeout(() => alert(`${name} asks for the file “${wanted}”.\nOpen the ZIP with the whole game, or select the .nex together with its files in “Open file…”.`), 100);
       };
-      try { m.next.loadNex(d); $('status').textContent = name + ' is running on the Spectrum Next'; }
+      try { m.next.loadNex(d); $('status').textContent = name + ' is running on the Spectrum Next'; rememberGame(name, d, beside); lastNex = { name, d, beside }; }
       catch (e) { m.reset(false); alert(name + ': ' + e.message); }
       fpsT = performance.now(); fpsCount = 0;
       scr.focus();
@@ -162,7 +191,16 @@
       if (!m.next) { $('selModel').value = 'next'; await $('selModel').onchange(); }
       if (!m.next) return;
       try { await m.next.load(d); $('status').textContent = 'Snapshot ' + name + ' loaded'; }
-      catch (e) { alert(name + ': ' + e.message); }
+      catch (e) {
+        // the game was opened here before: take it from the browser's storage and try again
+        const rec = e.game && !retry ? await recallGame(e.game) : null;
+        if (rec) {
+          $('status').textContent = 'Taking ' + rec.name + ' from the memory of the browser…';
+          await openMedia(rec.name, rec.data, rec.beside, true);
+          return openMedia(name, buf, [], true);
+        }
+        alert(name + ': ' + e.message);
+      }
       fpsT = performance.now(); fpsCount = 0;
       scr.focus();
       return;
@@ -233,7 +271,13 @@
 
   // ---- buttons ----
   let paused = false;
-  $('bReset').onclick = () => { m.auto = null; m.reset(false); scr.focus(); };
+  $('bReset').onclick = async () => {
+    m.auto = null;
+    // a Next with a game: start the game again, not BASIC ("Reset to BASIC" is the other button)
+    if (m.next && lastNex) await openMedia(lastNex.name, lastNex.d, lastNex.beside, true);
+    else m.reset(false);
+    scr.focus();
+  };
   $('bBasic').onclick = () => { m.auto = null; m.reset(true); scr.focus(); };
   // ---- model: «Байт» / «Байт» 128К / «Байт» 128К with the CPLD mod / «Байт-01» / «Байт-01» with #7FFD ----
   // 'byte128p' is the 'byte128' machine plus the mod, 'byte01p' is 'byte01' plus port #7FFD
@@ -285,6 +329,7 @@
     document.querySelector('header span').textContent = HEAD[sel][1];
   };
   $('selModel').onchange = async () => {
+    lastNex = null;                             // another machine: the old game is not started again
     const sel = $('selModel').value, plis = sel === 'byte128p';
     if (sel === 'next') {
       rom48 = rom48 || await get('roms/byte128/128-1.rom');

@@ -1,7 +1,7 @@
 {
   "name": "byte-emulator",
   "productName": "Byte Emulator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Emulator of the Soviet computers Byte and Byte-01",
   "author": "olegk",
   "private": true,
@@ -17,7 +17,8 @@
     "appId": "local.byte.emulator",
     "productName": "Byte Emulator",
     "files": [
-      "electron/**/*",
+      "electron/main.js",
+      "electron/icon.png",
       "web/**/*",
       "package.json"
     ],
@@ -30,7 +31,10 @@
     "mac": {
       "identity": null,
       "category": "public.app-category.games",
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.png",
+      "files": [
+        "electron/cmdkeys.node"
+      ]
     },
     "win": {
       "icon": "electron/icon.png",
@@ -42,10 +46,7 @@
           ]
         }
       ],
-      "artifactName": "Byte-Emulator-${version}-Windows-x64.${ext}",
-      "files": [
-        "!electron/cmdkeys.node"
-      ]
+      "artifactName": "Byte-Emulator-${version}-Windows-x64.${ext}"
     }
   },
   "devDependencies": {

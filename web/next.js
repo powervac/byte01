@@ -37,16 +37,34 @@ class TurboSound {
   constructor(AY) {
     this.chips = [new AY(1750000), new AY(1750000), new AY(1750000)];
     this.ch = [0, 0, 0];
+    this.nx = null;                         // the Next, for its sound settings (registers #08, #09, panning); null: just add everything
+    this.L = 0; this.R = 0;
   }
   reset() { for (const c of this.chips) c.reset(); this.ch.fill(0); }
   write(reg, v) { this.chips[reg >> 4].write(reg & 15, v); }
   sample(rate) {
-    const out = this.ch;
+    const out = this.ch, nx = this.nx;
     out.fill(0);
-    for (const c of this.chips) {
+    let L = 0, R = 0;
+    for (let i = 0; i < 3; i++) {
+      const c = this.chips[i];
       c.sample(rate);
       for (let k = 0; k < 3; k++) out[k] += c.ch[k] * 0.75;
+      if (!nx) continue;
+      // as in the hardware: A is on the left, C on the right and B in the middle at full strength (#08 bit 5: A left,
+      // B right, C in the middle); #09 makes a chip mono; bits of the chip-select byte say which ears hear it
+      if (i && !(nx.reg[8] & 2)) continue;  // Turbo Sound is off: one chip only
+      const a = c.ch[0] * 0.75, b = c.ch[1] * 0.75, k = c.ch[2] * 0.75;
+      const mono = (nx.reg[9] >> (5 + i)) & 1, abc = nx.reg[8] & 0x20;
+      let l, r;
+      if (mono) l = r = a + b + k;
+      else if (abc) { l = a + k; r = b + k; }
+      else { l = a + b; r = k + b; }
+      const pan = nx.pan[i];
+      if (pan & 2) L += l;
+      if (pan & 1) R += r;
     }
+    this.L = L; this.R = R;
     return out[0] + out[1] + out[2];
   }
 }
@@ -78,7 +96,9 @@ class Next {
 
   reset() {
     const reg = this.reg = new Uint8Array(256);
-    reg[0x12] = 8; reg[0x13] = 11; reg[0x14] = 0xe3; reg[0x4a] = 0xe3; reg[0x4b] = 0xe3; reg[0x4c] = 0x0f;
+    reg[0x12] = 8; reg[0x13] = 11; reg[0x14] = 0xe3;
+    reg[0x4a] = 0x00;                       // the fallback colour: NextZXOS leaves it black when it starts a game, games rely on that
+    reg[0x4b] = 0xe3; reg[0x4c] = 0x0f;     // transparent index of sprites and of the tilemap
     reg[0x6e] = 0x2c; reg[0x6f] = 0x0c;     // tilemap at #6C00, its characters at #4C00
     for (const c of this.ays) c.reset();
     this.chip = 0; this.m.ay = this.ays[0];
@@ -86,6 +106,8 @@ class Next {
     this.mmu.set([255, 255, 10, 11, 4, 5, 0, 1]);
     this.p7ffd = 0; this.p1ffd = 0; this.pdffd = 0;
     this.p123b = 0; this.l2offset = 0;
+    this.pan = [3, 3, 3];                   // which ears hear each of the three chips
+    reg[0x08] = 0xce;                       // what the loader sets: Turbo Sound on, stereo ACB
     for (let n = 0; n < 8; n++) for (let i = 0; i < 256; i++) this.pal[n][i] = nine(i);
     for (const n of [0, 4]) for (let i = 0; i < 256; i++) this.pal[n][i] = nine(ULA[i & 15]);
     this.palIndex = 0; this.palHalf = false;
@@ -359,7 +381,9 @@ class Next {
       return;
     }
     if ((port & 0xc007) === 0xc005) {                   // #FFFD: a register number, or which chip
-      if ((v & 0x9c) === 0x9c) { if (v & 3) { this.chip = 3 - (v & 3); m.ay = this.ays[this.chip]; } }
+      if ((v & 0x9c) === 0x9c) {            // a chip-select byte: which chip, and which ears hear it
+        if (this.reg[8] & 2) { this.chip = [0, 2, 1, 0][v & 3]; m.ay = this.ays[this.chip]; this.pan[this.chip] = (v >> 5) & 3; }
+      }
       else m.ay.sel = v & 15;
       return;
     }
@@ -503,10 +527,10 @@ class Next {
     const text = control & 0x08, many = control & 0x02, onTop = control & 0x01;
     const pal = this.pal[control & 0x10 ? 7 : PAL_TILE], ram = this.ram;
     const clear = reg[0x4c] & 15, clearColour = reg[0x14];
-    // both live in bank 5 or bank 7
-    const area = (r) => ({ base: (r & 0x80 ? 7 : 5) * 16384, off: (r & 0x3f) << 8 });
+    // both live in bank 5 or bank 7; of bank 7 the hardware sees only the first 8K (page 14), so it wraps there
+    const area = (r) => ({ base: (r & 0x80 ? 7 : 5) * 16384, off: (r & 0x3f) << 8, mask: r & 0x80 ? 0x1fff : 0x3fff });
     const map = area(reg[0x6e]), chars = area(reg[0x6f]);
-    const byte = (a, n) => ram[a.base + ((a.off + n) & 0x3fff)];
+    const byte = (a, n) => ram[a.base + ((a.off + n) & a.mask)];
     const sx = ((reg[0x2f] & 3) << 8) | reg[0x30];
     const line = (y + reg[0x31]) & 255, rowStart = (line >> 3) * columns;
     const from = x1 * 2 * (wide ? 2 : 1), to = Math.min(width - 1, (x2 * 2 + 1) * (wide ? 2 : 1) + (wide ? 1 : 0));
@@ -755,7 +779,7 @@ class Next {
     try { state = unpack(await squeeze(data, new DecompressionStream('gzip'))); }
     catch (e) { throw new Error('not a snapshot of the Next, or it is damaged'); }
     const missing = state.needs.filter((f) => !this.files.has(f));
-    if (missing.length) throw new Error(`this snapshot is of the game ${state.game}. Open the game first, then the snapshot`);
+    if (missing.length) { const err = new Error(`this snapshot is of the game ${state.game}. Open the game first, then the snapshot`); err.game = state.game; throw err; }
     const m = this.m;
     const { ram, ...rest } = state.next;
     this.ram.set(ram);                      // the 8K pages are views of this array
@@ -791,7 +815,7 @@ class Next {
     if (flags & 2) { toBank(5, take(6912)); }
     for (const bit of [4, 8, 16]) if (flags & bit) take(12288);   // LoRes and Timex screens: not shown
     if (flags & 64) take(d[152] === 3 ? 0 : 81920);
-    if (d[153]) take(2048);                                        // copper program: no copper here
+    if (d[153]) this.copper.set(take(2048));                      // copper program: the game starts it itself
     const order = [5, 2, 0, 1, 3, 4, 6, 7];
     for (let b = 8; b < 112; b++) order.push(b);
     let banks = 0;
@@ -803,6 +827,11 @@ class Next {
       banks++;
     }
     const m = this.m, cpu = m.cpu;
+    if (!d[134]) {                          // what the real loader sets before it starts a game (unless the file says: keep registers)
+      this.reg[0x12] = 9; this.reg[0x13] = 12;   // Layer 2 screens: banks 9 and 12
+      this.reg[0x15] = 1;                        // sprites on
+      this.reg[0x4b] = 0xe3;
+    }
     m.border = d[11] & 7;
     const entry = d[139];
     this.mmu[6] = (entry * 2) & 255; this.mmu[7] = (entry * 2 + 1) & 255;
@@ -960,6 +989,7 @@ function enterNext(m, rom48) {
   m.kvu = false;
   m.next = new Next(m, rom48);
   m.aySynth = new TurboSound(m.beforeNext.ay.constructor);
+  m.aySynth.nx = m.next;
   m.dacGain = 1.7;                          // on a Next the digital sound is as loud as the music
   Object.assign(m, OWN);
   m.W = W; m.H = H; m.fb = new Uint32Array(W * H); m.prevFb = null; m.swapLog = 0;

@@ -840,13 +840,15 @@ class Byte01 {
       if (tapeOn) { const lv = this.tape.levelOf(tape0 + T); if (lv >= 0) v += lv ? 0.2 : -0.2; }
       // AY: one channel on each side and one in the middle
       this.aySynth.sample(tone);
-      const a = this.aySynth.ch, centre = a[ayC];
+      const a = this.aySynth.ch, centre = a[ayC], hw = this.aySynth.nx;
       // SounDrive: A, B left, C, D right. General Sound: channels 1, 2 left, 3, 4 right
       const d = this.dac, sdL = (d[0] + d[1] - 256) / 128 * 0.15 * loud, sdR = (d[2] + d[3] - 256) / 128 * 0.15 * loud;
-      const sideL = a[ayL] * 0.25 + sdL + gsL * 0.45, sideR = a[ayR] * 0.25 + sdR + gsR * 0.45;
-      const mid = v + centre * 0.25;
-      out[i] = this.soundOn ? mid + (sideL * near + sideR * far) : 0;
-      right[i] = this.soundOn ? mid + (sideL * far + sideR * near) : 0;
+      // on a Next the chips are mixed as in the hardware (see TurboSound): the ears are ready-made
+      const sideL = (hw ? 0 : a[ayL] * 0.25) + sdL + gsL * 0.45, sideR = (hw ? 0 : a[ayR] * 0.25) + sdR + gsR * 0.45;
+      const mid = v + (hw ? 0 : centre * 0.25);
+      const hwL = hw ? this.aySynth.L * 0.3 : 0, hwR = hw ? this.aySynth.R * 0.3 : 0;
+      out[i] = this.soundOn ? mid + hwL + (sideL * near + sideR * far) : 0;
+      right[i] = this.soundOn ? mid + hwR + (sideL * far + sideR * near) : 0;
     }
     // writes that came after the last sample
     while (li < log.length) this.soundWrite(log[li++]);
