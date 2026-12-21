@@ -213,6 +213,12 @@ class Byte01 {
     this.frames = 0;
     this.frameBase = 0;            // total T at frame start
     this.tape = null;
+    // Loading from tape. boost = «Maximum available», see boostInstr(); free = no slowing down of the
+    // memory meanwhile; reads = how often the tape input was read (the UI sees that a program is
+    // loading), T = when; row, rows = keyboard row asked for with it and how
+    // often it changed; effects = writes to memory and ports; loop = the last turn of a loader;
+    // quiet = frames since a program last read the tape
+    this.fast = { boost: false, free: false, reads: 0, T: 0, row: 0, rows: 0, effects: 0, loop: null, quiet: 1e9 };
     this.audio = null;
     // the shadow monitor: hardware breakpoints, invisible to the programs
     this.breaks = new Set();       // stop before the instruction at these addresses
@@ -314,7 +320,7 @@ class Byte01 {
   // contention delay for a T-state starting at t whose address is a (called by the Z80 core)
   wait(t, a) {
     // noContention: only with the CPLD mod, see setPlis()
-    if (this.noContention || (a & 0xc000) !== 0x4000) return 0;
+    if (this.noContention || this.fast.free || (a & 0xc000) !== 0x4000) return 0;
     const FT = this.frameT;
     return this.cdel[t >= FT ? (t - FT) % FT : t < 0 ? 0 : t];
   }
@@ -324,6 +330,9 @@ class Byte01 {
     let qEnd = this.Q0 + 2 * Math.min(t, this.frameT);
     let q = this.rq;
     if (q >= qEnd) return;
+    // a frame nobody sees: only the beam moves on. The registers of the video path fill themselves
+    // again within one character cell, long before the next visible line
+    if (this.skipDraw && !this.cpldLive) { this.rq = qEnd; return; }
     const HP = this.HP, fb = this.fb, W = this.W, frame = this.frameProm, pal = this.pal;
     const ev = this.jEv, jAddr = this.jAddr, xOf = this.xOf;
     const draw = !this.skipDraw;                   // Turbo does not paint the frames nobody sees
@@ -581,6 +590,7 @@ class Byte01 {
     return this.rom[a];
   }
   write(a, v) {
+    this.fast.effects++;
     const sl = a >> 14;
     const s = this.slots[sl];
     if (!s) return;               // ROM
@@ -614,6 +624,9 @@ class Byte01 {
     for (let r = 0; r < 8; r++) if (!(hi & (1 << r))) v &= this.kbd[r];
     if (this.holdKeysFrames > 0 && !(hi & 2)) v &= ~0x0e; // Ы В А
     v &= ~0x40;
+    const f = this.fast;
+    f.reads++; f.T = this.cpu.tstates;
+    if (hi !== f.row) { f.row = hi; f.rows++; }
     if (this.tape && this.tape.ear(this.totalT(), this.cpu.pc, this.model === 'byte128' && !(this.p7ffd & 0x20))) v |= 0x40;
     return v;
   }
@@ -629,6 +642,7 @@ class Byte01 {
     return true;
   }
   out(port, v) {
+    this.fast.effects++;
     const p = port & 0xff;
     if (this.dosActive) {
       if ((p & 0x83) === 0x03) { this.fdc.write((p >> 5) & 3, v); return; }
@@ -675,6 +689,13 @@ class Byte01 {
     if (this.brk) return;
     if (!this.midFrame) this.beginFrame();
     const cpu = this.cpu;
+    if (this.fast.boost && !this.next && !this.oneT && !this.cpldLive && this.tape && !this.breaks.size && !this.watches.length && this.tempBreak < 0) {
+      this.skipBreak = false;
+      this.fast.loop = null;
+      while (cpu.tstates < this.frameT) { this.beforeInstr(); this.boostInstr(); }
+      this.endFrame();
+      return;
+    }
     while (cpu.tstates < this.frameT) {
       this.beforeInstr();
       // the instruction the machine stands on must not stop it again
@@ -687,6 +708,86 @@ class Byte01 {
       if (this.hit) { this.stop(this.hit); break; }
     }
     if (cpu.tstates >= this.frameT) this.endFrame();
+  }
+  // ---- the fastest tape loading ----
+  // Is a program loading from the tape? Asked after every frame. A loader reads the port hundreds of
+  // times in a frame with the same high byte of the address; a game looking at the keyboard goes
+  // through its rows. After the last block there is nothing left to load
+  listening() {
+    const f = this.fast;
+    f.quiet = f.reads > 100 && f.rows < f.reads / 10 ? 0 : f.quiet + 1;
+    f.reads = f.rows = 0;
+    return f.quiet < 150 && !!this.tape && this.tape.playing && !this.tape.over(this.totalT());   // 150 frames: a program unpacks what it has loaded
+  }
+  // One instruction, with shortcuts that give the same result as running the program in full:
+  // - the loader of the ROM with a block of standard speed: the bytes go straight into memory;
+  // - other loaders: they spend their time counting in tiny loops until the signal changes, and the
+  //   moment of the change is known, so the empty turns of these loops are skipped (T-states, R and
+  //   the counter move on exactly as if they had been run).
+  boostInstr() {
+    const cpu = this.cpu, pc = cpu.pc, tape = this.tape;
+    if (pc === 0x056c && tape.playing && this.loadBlock()) return;
+    this.execInstr();
+    const back = pc - cpu.pc;
+    if (back === 1 && this.read(pc) === 0x20) {            // DEC r; JR NZ, to the DEC: a delay
+      const op = this.read(cpu.pc), reg = { 0x3d: 'a', 0x05: 'b', 0x0d: 'c', 0x15: 'd', 0x1d: 'e', 0x25: 'h', 0x2d: 'l' }[op];
+      if (reg) this.skipTurns(cpu[reg] - 1, 16, 2, reg);
+    } else if (back === 0 && this.read(pc) === 0x10) this.skipTurns(cpu.b - 1, 13, 1, 'b');   // DJNZ to itself
+    else if (back > 4 && back < 64 && tape.playing) this.skipEdgeLoop();                      // a jump back: a new turn
+  }
+  // n turns of a delay loop at once, but not past the end of the frame (the interrupt is there)
+  skipTurns(n, T, r, reg) {
+    const cpu = this.cpu;
+    // in slowed down memory the turns are not equal: run them one by one
+    if (!this.noContention && !this.fast.free && (cpu.pc & 0xc000) === 0x4000) return;
+    n = Math.min(n, Math.floor((this.frameT - 40 - cpu.tstates) / T));
+    if (n <= 0) return;
+    cpu[reg] -= n; cpu.tstates += n * T;
+    cpu.r = (cpu.r & 0x80) | ((cpu.r + n * r) & 0x7f);
+  }
+  // A loop has come to its beginning. If the turn before read the tape once and changed nothing but
+  // the counter in B, the next turns will do the same until the level changes or the counter runs out
+  skipEdgeLoop() {
+    const cpu = this.cpu, was = this.fast.loop, T = cpu.tstates;
+    const now = this.fast.loop = { T, b: cpu.b, r: cpu.r, reads: this.fast.reads, fx: this.fast.effects,
+      state: [cpu.pc, cpu.af, cpu.c, cpu.de, cpu.hl, cpu.ix, cpu.iy, cpu.sp] };
+    if (!was || now.reads !== was.reads + 1 || now.fx !== was.fx) return;
+    for (let i = 0; i < 8; i++) if (now.state[i] !== was.state[i]) return;
+    const step = now.b - was.b, dt = T - was.T;
+    if ((step !== 1 && step !== -1) || dt < 20 || !(this.noContention || this.fast.free)) return;
+    const edge = this.tape.nextChange() - this.frameBase - (T + this.fast.T - was.T);  // from the next reading to the change
+    const n = Math.min(Math.ceil(edge / dt), step > 0 ? 254 - now.b : now.b - 2, Math.floor((this.frameT - 40 - T) / dt));
+    if (!(n > 0)) return;
+    cpu.b = now.b = now.b + step * n;
+    cpu.r = now.r = (cpu.r & 0x80) | ((cpu.r + n * ((now.r - was.r) & 0x7f)) & 0x7f);
+    cpu.tstates = now.T = T + n * dt;
+    this.fast.reads += n; now.reads = this.fast.reads;
+  }
+  // LD-BYTES of the 48K ROM has come to its CALL LD-EDGE-2 at #056C: A' = the flag byte asked for,
+  // carry' = load (not verify), IX = where to, DE = how many. Returns false if it has to run as usual
+  loadBlock() {
+    const cpu = this.cpu, tape = this.tape, need = cpu.de;
+    const same = (a, bytes) => bytes.every((v, i) => this.read(a + i) === v);
+    if (!need || !same(0x056c, [0xcd, 0xe7, 0x05, 0x30, 0xfa]) || !same(0x05df, [0x7c, 0xfe, 0x01, 0xc9])) return false;
+    const now = this.totalT(), b = tape.romBlock(now);
+    if (!b) return false;
+    const d = b.data, fail = (a) => { cpu.a = a; cpu.f = a ? 0 : 0x40; cpu.pc = 0x05e2; };   // RET with carry off
+    tape.seek(b.end, now);
+    this.fast.reads += 1000;
+    let h = d[0];
+    if (d[0] !== cpu.a_) { fail(d[0] ^ cpu.a_); return true; }
+    const load = cpu.f_ & 1;
+    for (let i = 1; i <= need; i++) {
+      if (i >= d.length) { fail(0); return true; }           // the block is shorter than asked: the signal is lost
+      if (load) this.write(cpu.ix, d[i]);
+      else if (this.read(cpu.ix) !== d[i]) { fail(this.read(cpu.ix) ^ d[i] || 1); return true; }
+      h ^= d[i];
+      cpu.ix = (cpu.ix + 1) & 0xffff; cpu.de = need - i;
+    }
+    if (need + 1 >= d.length) { fail(0); return true; }
+    cpu.l = d[need + 1]; cpu.h = h ^ cpu.l; cpu.b = 0xb0;
+    cpu.pc = 0x05df;                                         // the ROM checks the parity in H and returns
+    return true;
   }
   stop(why) { this.brk = why; this.hit = null; this.tempBreak = -1; }
   resume() { this.brk = null; this.skipBreak = true; }
@@ -708,7 +809,7 @@ class Byte01 {
     this.midFrame = true;
     if (!this.intHz) this.irqDone = false;
     if (!this.prevFb || this.prevFb.length !== this.fb.length) this.prevFb = new Uint32Array(this.fb.length);
-    this.prevFb.set(this.fb);
+    if (!this.skipDraw) this.prevFb.set(this.fb);
     this.swapped = false;
     this.beepLog = [];
     this.beepStart = this.beeper;
@@ -744,7 +845,10 @@ class Byte01 {
   endFrame() {
     const cpu = this.cpu, FT = this.frameT;
     this.midFrame = false;
-    if (this.gs) this.gsSync();
+    if (this.gs) {
+      // a card nobody has spoken to stands still while the tape is loading at full speed
+      if (this.fast.free && !this.gs.used) this.gs.last = this.totalT(); else this.gsSync();
+    }
     this.renderTo(FT);
     if (this.cpldLive) this.cpld.endFrame();
     this.swapLog = ((this.swapLog << 1) | (this.swapped ? 1 : 0)) & 0xff;
@@ -975,14 +1079,30 @@ class Tape {
     this.build();
     this.playing = false; this.pos = 0; this.startT = 0; this.autoStart = true;
   }
+  // What a block holds, for the list of blocks: the name if it is a header, otherwise its size
+  static describe(d) {
+    if (!d || !d.length) return 'empty block';
+    if (d[0] === 0 && d.length === 19 && d[1] < 4) {
+      const name = String.fromCharCode(...d.subarray(2, 12)).replace(/[^\x20-\x7e]/g, '?').trim();
+      const len = d[12] | (d[13] << 8), start = d[14] | (d[15] << 8);
+      return ['Program', 'Number array', 'Character array', 'Bytes'][d[1]] + ': ' + (name || '(no name)') +
+        (d[1] === 3 ? (len === 6912 && start === 16384 ? ' (screen)' : ` (${start}, ${len})`) : '');
+    }
+    return `data, ${Math.max(0, d.length - 2)} bytes`;
+  }
   build() { // pulse list as cumulative edge times
     const edges = []; let t = 0;
     const pulse = (len) => { t += len; edges.push(t); };
+    this.marks = [];
     for (const b of this.blocks) {
+      const mark = { t, label: Tape.describe(b), data: b, rom: b.length > 1 };
+      this.marks.push(mark);
       const pilot = b[0] < 128 ? 8063 : 3223;
       for (let i = 0; i < pilot; i++) pulse(2168);
+      mark.sync = t;
       pulse(667); pulse(735);
       for (const byte of b) for (let bit = 7; bit >= 0; bit--) { const l = (byte >> bit) & 1 ? 1710 : 855; pulse(l); pulse(l); }
+      mark.end = t;
       t += 3500000; edges.push(t); // pause ~1s
       this.blockEnds = (this.blockEnds || []).concat([edges.length]);
     }
@@ -1031,19 +1151,64 @@ class Tape {
     const t = Object.create(Tape.prototype);
     t.name = name; t.blocks = []; t.edges = Float64Array.from(edges); t.length = n * tPer;
     t.playing = false; t.pos = 0; t.startT = 0; t.autoStart = true;
+    // a recording has no blocks; its parts begin where a long even tone (the leader) does
+    t.marks = [];
+    for (let i = 1, run = 0; i < edges.length; i++) {
+      const d = edges[i] - edges[i - 1];
+      if (d > 1200 && d < 3200) { if (++run === 600) t.marks.push({ t: edges[i - run], label: 'part ' + (t.marks.length + 1) }); }
+      else run = 0;
+    }
     t.wavInfo = `${fmt.rate} Hz, ${fmt.bits} bit, ${(n / fmt.rate).toFixed(1)} s`;
     return t;
   }
   play(T) {
     if (this.playing) return;
-    this.playing = true;
+    this.playing = true; this.held = false;
     this.startT = T - (this.resumeAt || (this.pos > 0 ? this.edges[this.pos - 1] : 0));
     this.resumeAt = 0;
   }
-  stop() { this.playing = false; }
-  rewind() { this.playing = false; this.pos = 0; this.passed = 0; this.resumeAt = 0; }
+  // The pause button: the tape stands still, even if a program waits for it, until play()
+  hold(T) {
+    if (this.playing) { this.levelAt(T); if (this.playing) this.resumeAt = this.at(T); }
+    this.playing = false; this.held = true;
+  }
+  rewind() { this.playing = false; this.held = false; this.pos = 0; this.passed = 0; this.resumeAt = 0; }
+  // where the tape stands, in T-states from its beginning
+  at(T) { return this.playing ? Math.max(0, T - this.startT) : this.resumeAt || (this.pos > 0 ? this.edges[this.pos - 1] : 0); }
+  // wind the tape to this place; if it was running, it runs on from there
+  seek(t, T) {
+    const e = this.edges;
+    let lo = 0, hi = e.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (e[mid] <= t) lo = mid + 1; else hi = mid; }
+    this.pos = lo; this.passed = t;
+    if (this.playing) this.startT = T - t; else this.resumeAt = t;
+  }
+  // index of the block the tape is at (in the pause after a block that is the next one), -1 = none
+  markAt(T) {
+    const ms = this.marks || [], t = this.at(T);
+    let i = ms.length - 1;
+    while (i > 0 && ms[i].t > t) i--;
+    if (i >= 0 && i + 1 < ms.length && ms[i].end && t >= ms[i].end) i++;
+    return i;
+  }
+  // is everything on the tape behind
+  over(T) {
+    const k = this.marks && this.marks[this.marks.length - 1];
+    return !!k && !!k.end && this.at(T) > k.end + 35000;
+  }
+  // the next block, if the loader of the ROM can read it
+  romBlock(T) {
+    const t = this.at(T), b = (this.marks || []).find((k) => (k.sync || k.t) > t);
+    return b && b.rom ? b : null;
+  }
+  // when (in T-states of the machine) the level changes or the tape stops by itself
+  nextChange() {
+    let t = this.pos < this.edges.length ? this.edges[this.pos] : this.length;
+    for (const s of this.stops || []) if (s.t > (this.passed || 0) && s.t < t) t = s.t;
+    return this.startT + t;
+  }
   levelAt(T, is128) {
-    if (!this.playing) return 0;
+    if (!this.playing) return this.held ? this.pos & 1 : 0;
     let rel = T - this.startT;
     // a TZX tape may stop by itself between the parts of a program; some of these places are for 48K only
     const halt = this.stops && this.stops.find((s) => s.t > (this.passed || 0) && s.t <= rel && !(s.only48 && is128));
@@ -1054,7 +1219,7 @@ class Tape {
     return this.pos & 1;
   }
   ear(T, pc, is128) {
-    if (!this.playing && this.autoStart && pc >= 0x0556 && pc < 0x0610 && this.pos < this.edges.length) this.play(T);
+    if (!this.playing && !this.held && this.autoStart && pc >= 0x0556 && pc < 0x0610 && this.pos < this.edges.length) this.play(T);
     return this.levelAt(T, is128);
   }
   levelOf(T) { // level at absolute T without moving the read position; -1 when not playing

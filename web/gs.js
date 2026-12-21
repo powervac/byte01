@@ -23,6 +23,7 @@ class GeneralSound {
     this.command = this.dataIn = this.dataOut = 0;
     this.dac.fill(128); this.vol.fill(0);
     this.nextInt = INT_PERIOD;
+    this.used = false;             // a program has spoken to the card since the reset
     this.last = null;              // Spectrum time the card has been run up to
     this.budget = 0;
     this.left = this.right = 0;
@@ -54,11 +55,13 @@ class GeneralSound {
 
   // ---- Spectrum side ----
   hostRead(port) {
+    this.used = true;
     if (port === 0xbb) return this.status | 0x7e;
     this.status &= 0x7f;
     return this.dataOut;
   }
   hostWrite(port, v) {
+    this.used = true;
     if (port === 0xbb) { this.command = v; this.status |= 0x01; }
     else { this.dataIn = v; this.status |= 0x80; }
   }

@@ -44,15 +44,27 @@ function fromTzx(data, name) {
     i += n;
   }
 
-  const edges = [], stops = [], blocks = [];
+  const edges = [], stops = [], blocks = [], marks = [];
   let t = 0;
+  // Blocks for the list. Turbo loaders glue one block out of many pieces (tone, pulses, data), so a
+  // new one begins only after a pause or with a leader tone of its own
+  let fresh = true, title = '', mark = null;
+  const begin = () => {
+    if (!fresh && mark) return;
+    fresh = false;
+    mark = { t, end: 0, label: '', title };
+    marks.push(mark); title = '';
+  };
+  const text = (o, n) => String.fromCharCode(...data.subarray(o, o + n)).replace(/[^\x20-\x7e]+/g, ' ').trim().slice(0, 40);
   const level = () => edges.length & 1;
   const toggle = () => { if (edges.length >= LIMIT) throw new Error('the tape is too long'); edges.push(t); };
   const pulse = (len) => { t += len; toggle(); };           // hold the level, then change it
   const setLevel = (v) => { if (level() !== v) toggle(); };
   // the last edge is finished by 1 ms of the new level, the rest of the pause is low
   const pause = (ms) => {
+    if (mark) mark.end = t;
     if (!ms) return;
+    fresh = true;
     t += MS; setLevel(0); t += (ms - 1) * MS;
     edges.push(t, t);                   // two edges at once change nothing, but keep the tape running to here
   };
@@ -63,11 +75,20 @@ function fromTzx(data, name) {
     }
   };
   const block = (from, len, pilot, count, sync1, sync2, zero, one, usedBits, ms) => {
+    if (count) fresh = true;
+    begin();
+    const b = mark;
     for (let k = 0; k < count; k++) pulse(pilot);
+    if (count) b.sync = t;
     if (sync1) pulse(sync1);
     if (sync2) pulse(sync2);
     bytes(from, len, usedBits, zero, one);
-    if (len) blocks.push(data.subarray(from, from + len));
+    if (len) {
+      const d = data.subarray(from, from + len), near = (v, w) => Math.abs(v - w) <= w * 0.06;
+      blocks.push(d);
+      const rom = count > 1000 && usedBits === 8 && near(pilot, 2168) && near(zero, 855) && near(one, 1710);
+      if (!b.data) { b.data = d; b.rom = rom && len > 1; b.label = rom ? Tape.describe(d) : `turbo data, ${len} bytes`; }
+    }
     pause(ms);
   };
 
@@ -116,12 +137,16 @@ function fromTzx(data, name) {
     } else if (id === 0x11) {
       block(o + 18, u24(o + 15), u16(o), u16(o + 10), u16(o + 2), u16(o + 4), u16(o + 6), u16(o + 8), u8(o + 12) || 8, u16(o + 13));
     } else if (id === 0x12) {
+      if (u16(o + 2) > 200) fresh = true;
+      begin();
       for (let k = u16(o + 2); k > 0; k--) pulse(u16(o));
     } else if (id === 0x13) {
+      begin();
       for (let k = 0; k < u8(o); k++) pulse(u16(o + 1 + 2 * k));
     } else if (id === 0x14) {
       block(o + 10, u24(o + 7), 0, 0, 0, 0, u16(o), u16(o + 2), u8(o + 4) || 8, u16(o + 5));
     } else if (id === 0x15) {            // direct recording: one bit is one sample of the signal
+      begin();
       const per = u16(o), used = u8(o + 4) || 8, len = u24(o + 5);
       for (let k = 0; k < len; k++) {
         const bits = k === len - 1 ? used : 8;
@@ -130,6 +155,7 @@ function fromTzx(data, name) {
       pause(u16(o + 2));
     } else if (id === 0x18) {            // CSW recording: lengths of the pulses in samples
       if (u8(o + 9) !== 1) throw new Error('packed CSW blocks are not supported');
+      begin();
       const ms = u16(o + 4), per = 3500000 / u24(o + 6);
       for (let k = o + 14; k < end;) {
         let n = data[k++];
@@ -138,10 +164,13 @@ function fromTzx(data, name) {
       }
       pause(ms);
     } else if (id === 0x19) {
+      begin();
       generalized(o + 4);
     } else if (id === 0x20) {            // pause; zero = stop the tape
       if (u16(o)) pause(u16(o));
       else { pause(1000); stops.push({ t, only48: false }); }
+    } else if (id === 0x21 || id === 0x30) {
+      title = text(o + 1, u8(o));
     } else if (id === 0x23) {
       next = i + ((u16(o) << 16) >> 16);
       if (next === i || next < 0) break;
@@ -166,8 +195,9 @@ function fromTzx(data, name) {
   // many files end without a pause: let the tape run on, so that the computer hears the last edge
   t += MS; setLevel(level() ^ 1); t += 100 * MS; edges.push(t, t);
 
+  for (const k of marks) k.label = (k.title ? k.title + ' — ' : '') + (k.label || 'signal');
   const tape = Object.create(Tape.prototype);
-  Object.assign(tape, { name, blocks, edges: Float64Array.from(edges), length: t, stops, playing: false, pos: 0, startT: 0, autoStart: true });
+  Object.assign(tape, { name, blocks, marks, edges: Float64Array.from(edges), length: t, stops, playing: false, pos: 0, startT: 0, autoStart: true });
   return tape;
 }
 

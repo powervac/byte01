@@ -88,18 +88,18 @@
   });
   // The file to load out of a ZIP: the only suitable one, or the one the user picks.
   // Returns { name, dir, buf }, or null if there is nothing to load.
-  const unzip = async (zipName, buf, wanted) => {
+  // onFound gets the list of the suitable files and the picked one.
+  const unzip = async (zipName, buf, wanted, onFound) => {
     try {
       const found = zipEntries(new Uint8Array(buf)).filter(e => wanted.test(e.name))
         .sort((a, b) => (a.name + '/' + a.dir).localeCompare(b.name + '/' + b.dir, 'ru', { numeric: true }));
       if (!found.length) { alert(zipName + ': no suitable files in the archive'); return null; }
-      let pick = found[0];
-      if (found.length > 1) {
-        // the folder is shown where the name alone does not tell the files apart
-        const twice = (e) => found.some(o => o !== e && o.name === e.name);
-        pick = found[await choose(`${zipName} contains several files. Which one to open?`, found.map(e => (twice(e) ? e.dir : '') + e.name))];
-        if (!pick) return null;
-      }
+      // the folder is shown where the name alone does not tell the files apart
+      const twice = (e) => found.some(o => o !== e && o.name === e.name);
+      const names = found.map(e => (twice(e) ? e.dir : '') + e.name);
+      const pick = found.length > 1 ? found[await choose(`${zipName} contains several files. Which one to open?`, names)] : found[0];
+      if (!pick) return null;
+      if (onFound) onFound(found, names, pick);
       return { name: pick.name, dir: pick.dir, buf: await pick.read() };
     } catch (e) { alert(zipName + ': ' + e.message); return null; }
   };
@@ -148,22 +148,39 @@
   // beside: the other files that came with this one (in the ZIP, or chosen together with it); for a
   // Next game they are its SD card
   let lastNex = null;                           // the Next game in the machine: Reset starts it again
+  // The opened ZIP stays at hand: its other files are opened from the list under the buttons
+  let archive = null;                           // { buf, found }
+  const closeArchive = () => { archive = null; $('rowZip').hidden = true; };
+  $('selZip').onchange = async () => {
+    const e = archive && archive.found[$('selZip').value];
+    if (!e) return;
+    try { await openFromZip(archive.buf, { name: e.name, dir: e.dir, buf: await e.read() }); }
+    catch (err) { alert(e.name + ': ' + err.message); }
+    scr.focus();
+  };
+  const openFromZip = async (buf, file) => {
+    const rest = [];
+    if (/\.nex$/i.test(file.name)) {
+      // only the files of the game's own folder: an archive may hold the same game in six languages
+      const own = zipEntries(new Uint8Array(buf)).filter(e => e.dir.startsWith(file.dir) && !/\.nex$/i.test(e.name))
+        .sort((a, b) => b.dir.length - a.dir.length);   // of two with one name the nearer one stays
+      for (const e of own) {
+        $('status').textContent = 'Unpacking ' + e.name + '…';
+        fpsT = performance.now(); fpsCount = 0;
+        try { rest.push({ name: e.name, data: await e.read() }); } catch (err) { console.warn(err.message); }
+      }
+    }
+    await openMedia(file.name, file.buf, rest);
+  };
   const openMedia = async (name, buf, beside = [], retry = false) => {
     if (/\.zip$/i.test(name)) {
-      const file = await unzip(name, buf, ANY_FILE);
-      if (!file) return;
-      const rest = [];
-      if (/\.nex$/i.test(file.name)) {
-        // only the files of the game's own folder: an archive may hold the same game in six languages
-        const own = zipEntries(new Uint8Array(buf)).filter(e => e.dir.startsWith(file.dir) && !/\.nex$/i.test(e.name))
-          .sort((a, b) => b.dir.length - a.dir.length);   // of two with one name the nearer one stays
-        for (const e of own) {
-          $('status').textContent = 'Unpacking ' + e.name + '…';
-          fpsT = performance.now(); fpsCount = 0;
-          try { rest.push({ name: e.name, data: await e.read() }); } catch (err) { console.warn(err.message); }
-        }
-      }
-      await openMedia(file.name, file.buf, rest);
+      const file = await unzip(name, buf, ANY_FILE, (found, names, pick) => {
+        archive = { buf, found };
+        $('selZip').replaceChildren(...names.map((n, i) => new Option(n, i)));
+        $('selZip').value = found.indexOf(pick);
+        $('rowZip').hidden = found.length < 2;
+      });
+      if (file) await openFromZip(buf, file);
       return;
     }
     const d = new Uint8Array(buf);
@@ -215,13 +232,13 @@
       m.auto = null; m.loadSNA(d); scr.focus();
     }
     else if (/\.z80$/i.test(name)) m.loadZ80(d);
-    else if (/\.tap$/i.test(name)) { m.tape = new Tape(d, name); $('tapeName').textContent = name + ' — blocks: ' + m.tape.blocks.length; }
+    else if (/\.tap$/i.test(name)) { putTape(new Tape(d, name)); $('tapeName').textContent = name + ' — blocks: ' + m.tape.marks.length; }
     else if (/\.tzx$/i.test(name)) {
-      try { m.tape = Tape.fromTzx(d, name); $('tapeName').textContent = name + ' — blocks: ' + m.tape.blocks.length; }
+      try { putTape(Tape.fromTzx(d, name)); $('tapeName').textContent = name + ' — blocks: ' + m.tape.marks.length; }
       catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
     }
     else if (/\.wav$/i.test(name)) {
-      try { m.tape = Tape.fromWav(d, name); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
+      try { putTape(Tape.fromWav(d, name)); $('tapeName').textContent = name + ' — ' + m.tape.wavInfo; }
       catch (e) { $('tapeName').textContent = name + ': ' + e.message; }
     }
     else if (DISK_FILE.test(name)) await insertFile(0, $('selA'), name, buf);
@@ -235,6 +252,7 @@
     if (/\.nex$/i.test(main.name)) {
       for (const f of files) if (f !== main) beside.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
     }
+    if (!/\.zip$/i.test(main.name)) closeArchive();
     await openMedia(main.name, await main.arrayBuffer(), beside);
   };
   $('fTape').onchange = async () => { await openFiles($('fTape').files); $('fTape').value = ''; };
@@ -259,9 +277,27 @@
   $('bFull').onclick = toggleFull;
   $('scr').addEventListener('dblclick', toggleFull);
   document.addEventListener('fullscreenchange', () => scr.focus());
-  $('bPlay').onclick = () => m.tape && m.tape.play(m.totalT());
-  $('bStop').onclick = () => m.tape && m.tape.stop();
-  $('bRew').onclick = () => m.tape && m.tape.rewind();
+  // ---- the tape: buttons and the list of its blocks ----
+  const clock = (t) => { const s = Math.round(t / 3500000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function putTape(tape) {
+    m.tape = tape;
+    $('selBlock').replaceChildren(...tape.marks.map((k, i) => new Option(`${i + 1}. ${k.label} · ${clock(k.t)}`, i)));
+    $('rowBlock').hidden = tape.marks.length < 2;
+    showTape();
+  }
+  function showTape() {
+    const t = m.tape;
+    if (!t) return;
+    $('tapeProg').value = t.progress;
+    $('bPlay').classList.toggle('on', t.playing); $('bHold').classList.toggle('on', !!t.held);
+    const sel = $('selBlock'), at = String(t.markAt(m.totalT()));
+    if (document.activeElement !== sel && sel.value !== at) sel.value = at;   // not while the list is open
+  }
+  const tapeDo = (f) => { if (m.tape) { f(m.tape, m.totalT()); showTape(); } scr.focus(); };
+  $('bPlay').onclick = () => tapeDo((t, T) => t.play(T));
+  $('bHold').onclick = () => tapeDo((t, T) => t.held ? t.play(T) : t.hold(T));
+  $('bRew').onclick = () => tapeDo((t) => t.rewind());
+  $('selBlock').onchange = () => { const i = +$('selBlock').value; scr.focus(); tapeDo((t, T) => t.seek(t.marks[i].t, T)); };
   document.addEventListener('dragover', (e) => { e.preventDefault(); $('drop').style.display = 'flex'; });
   document.addEventListener('dragleave', (e) => { if (e.target === $('drop')) $('drop').style.display = 'none'; });
   document.addEventListener('drop', async (e) => {
@@ -742,8 +778,13 @@
   fitScreen();
   let turbo = false, acc = 0, last = performance.now(), fpsCount = 0, fpsT = last, fps = 0;
   // fast tape: read on every change, takes effect on the next emulated frame
-  let fastTape = $('cFastTape').checked, tapeSpeed = +$('selTapeSpeed').value;
-  const upd = () => { fastTape = $('cFastTape').checked; tapeSpeed = +$('selTapeSpeed').value; scr.focus(); };
+  let fastTape, tapeSpeed, tapeMax;
+  const readTapeSpeed = () => {
+    fastTape = $('cFastTape').checked; tapeMax = fastTape && $('selTapeSpeed').value === 'max'; tapeSpeed = +$('selTapeSpeed').value || 1;
+    m.fast.boost = tapeMax;
+  };
+  readTapeSpeed();
+  const upd = () => { readTapeSpeed(); scr.focus(); };
   $('cFastTape').addEventListener('input', upd); $('cFastTape').addEventListener('change', upd);
   $('selTapeSpeed').addEventListener('change', () => { $('cFastTape').checked = true; upd(); });
   $('cTurbo').onchange = () => { turbo = $('cTurbo').checked; };
@@ -770,10 +811,29 @@
     m.audio = au;
     acc = 0;
   }
+  // Maximum available: while a program reads the tape, frames are run one after another, not tied to
+  // the refresh of the monitor. One frame in about 50 ms is drawn. When the program stops listening
+  // (see listening()) it has loaded: back to normal speed, or the game would race on
+  let blasting = false, shown = true, loading = false;
+  const tapeFrame = () => { pumpKeys(); m.runFrame(); fpsCount++; loading = m.listening(); };
+  const canBlast = () => loading && tapeMax && !paused && !m.brk && !m.auto && m.tape && m.tape.playing;
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    const t0 = performance.now(), au = m.audio;
+    m.audio = null; m.skipDraw = true; m.fast.free = true;
+    while (canBlast() && performance.now() - t0 < 45) tapeFrame();
+    m.skipDraw = false; m.fast.free = false;
+    if (!m.brk) tapeFrame();
+    m.audio = au; shown = false; acc = 0;
+    blasting = canBlast();
+    if (blasting) channel.port2.postMessage(0);
+  };
   function loop(now) {
     acc += Math.min(now - last, 100); last = now;
-    if (!paused) {
-      if (m.auto) { // automatic TR-DOS start: run as fast as possible, silently, ignoring the keyboard
+    if (blasting) acc = 0;
+    if (blasting ? !shown : !paused) {
+      if (blasting) shown = true;
+      else if (m.auto) { // automatic TR-DOS start: run as fast as possible, silently, ignoring the keyboard
         const t0 = performance.now(), au = m.audio; m.audio = null;
         while (m.auto && performance.now() - t0 < 30) { m.runFrame(); fpsCount++; }
         m.audio = au; acc = 0;
@@ -790,6 +850,11 @@
       else while (acc >= frameMs - (fps60 ? 2 : 0)) {
         // optional fast loading: while the tape runs, emulate N frames per real frame (sound of the
         // skipped frames is dropped, the machine itself still sees normal tape timing)
+        if (tapeMax) {
+          tapeFrame(); acc -= frameMs;
+          if (canBlast()) { blasting = true; channel.port2.postMessage(0); break; }
+          continue;
+        }
         const n = fastTape && m.tape && m.tape.playing ? tapeSpeed : 1;
         const au = m.audio;
         for (let k = 0; k < n; k++) { if (k < n - 1) m.audio = null; pumpKeys(); m.runFrame(); m.audio = au; fpsCount++; }
@@ -803,11 +868,11 @@
     checkLostArrow(performance.now());
     if (m.brk && !monitor.isOpen) monitor.open();       // a breakpoint was hit
     if (rec) showRecording();
-    if (m.tape) $('tapeProg').value = m.tape.progress;
+    showTape();
     if (now - fpsT > 1000 && !m.auto) {
       showCpld();
       fps = fpsCount * 1000 / (now - fpsT); fpsCount = 0; fpsT = now;
-      const tapeSt = m.tape && m.tape.playing ? ` · tape ${fastTape ? '×' + tapeSpeed : '×1'}` : '';
+      const tapeSt = m.tape && m.tape.playing ? ` · tape ×${tapeMax ? Math.max(1, Math.round(fps / m.info.hz)) : fastTape ? tapeSpeed : 1}` : m.tape && m.tape.held ? ' · tape paused' : '';
       if (m.next) $('status').textContent = `fps: ${fps.toFixed(1)}${tapeSt} (normal ${m.info.hz}) · Z80N ${3.5 * m.next.mult} MHz · PC #${m.cpu.pc.toString(16).toUpperCase()}`;
       else $('status').textContent = `fps: ${fps.toFixed(1)}${tapeSt} (normal ${m.info.hz}) · frame ${m.info.frameT}T = ${m.info.frameLines}×${m.info.lineT}T · ` +
         `config #${m.config.toString(16).padStart(2, '0').toUpperCase()} · screen ${m.screenMode & 0x80 ? '512×192' : '256×192'} · PC #${m.cpu.pc.toString(16).toUpperCase()}`;

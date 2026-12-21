@@ -21,6 +21,7 @@
   label.file input { display:none; }
   .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
   .row[hidden] { display:none; }
+  .row.pick { flex-wrap:nowrap; } .row.pick span { min-width:3.6em; } .row.pick select { flex:1; min-width:0; }
   #more summary { cursor:pointer; color:var(--mut); padding:4px 0; user-select:none; }
   #more summary:hover { color:var(--fg); }
   #more[open] summary { margin-bottom:6px; }
@@ -63,12 +64,14 @@
     <div class="box">
       <h3>Open Content</h3>
       <div class="row"><label class="file" title="TAP, TZX, WAV, SNA, Z80, NEX and NXS (Spectrum Next), TRD, SCL, KDI or ZIP. Tapes and snapshots are loaded, disks go into drive A">Open file…<input type="file" id="fTape" multiple accept=".nex,.nxs,.tap,.tzx,.wav,.sna,.z80,.trd,.scl,.kdi,.img,.zip"></label>
-        <button id="bPlay">▶</button><button id="bStop">■</button><button id="bRew">⏮</button></div>
+        <button id="bPlay" title="Play the tape">▶</button><button id="bHold" title="Pause the tape: it stands still, even if a program waits for it. Press again (or ▶) to go on from the same place">⏸</button><button id="bRew" title="Rewind to the beginning">⏮</button></div>
+      <div class="row pick" id="rowZip" hidden title="The files of the opened ZIP. Pick another one to open it: there is no need to choose the archive again"><span>In ZIP:</span><select id="selZip"></select></div>
+      <div class="row pick" id="rowBlock" hidden title="The blocks of the tape. Pick one to wind the tape to it"><span>Block:</span><select id="selBlock"></select></div>
       <div class="row"><button id="bSaveSnap" title="Save all memory and registers to an .sna file. Load it with the Open button or by dragging it here">Save snapshot (SNA)</button>
         <button id="bRecord" title="Record the screen with sound to a video file (MP4). Press again to stop and save it">⏺ Record video</button>
         <button id="bPrinter" title="Show the paper of the printer. It also appears by itself when a program starts to print">🖨 Printer</button></div>
-      <div class="row"><label><input type="checkbox" id="cFastTape"> Fast tape loading</label>
-        <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></div>
+      <div class="row" title="Works while a program reads the tape. Maximum available: everything this computer can give, without sound; blocks of standard speed go into memory at once"><label><input type="checkbox" id="cFastTape"> Fast tape loading</label>
+        <select id="selTapeSpeed"><option value="2">×2</option><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option><option value="max">Maximum available</option></select></div>
       <progress id="tapeProg" max="1" value="0"></progress>
       <div class="mut" id="tapeName">No tape inserted. The tape starts by itself on LOAD.</div>
     </div>
