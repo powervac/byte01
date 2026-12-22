@@ -20,6 +20,16 @@
 #include "Vbyte_de2_115.h"
 #include "verilated.h"
 double sc_time_stamp() { return 0; }
+#ifndef OLD
+#include "Vmc.h"
+// Микрокод Z80 — логика без памяти: ответ зависит только от входов. Считает его сама модель, здесь запоминаются готовые ответы
+static const uint64_t *mcode(uint32_t k) {
+  struct Line { uint32_t k; uint64_t o[2]; }; static std::vector<Line> tab(1 << 14, Line{~0u, {0, 0}}); static Vmc m;
+  Line &l = tab[(k * 0x9E3779B1u) >> 18]; if (l.k != k) { m.k = k; m.eval(); l = {k, {m.lo, m.hi}}; } return l.o;
+}
+extern "C" unsigned long long mcode_lo(unsigned k) { return mcode(k)[0]; }
+extern "C" unsigned long long mcode_hi(unsigned k) { return mcode(k)[1]; }
+#endif
 
 static const int VW = 448, VH = 640;
 static uint32_t work[VW * VH], shown[VW * VH];
@@ -100,8 +110,15 @@ struct Board {
     if (ph == 1680) v.PS2_CLK = 1;
     if (++ph == 2240) { ph = 0; if (++bit == 13) bit = -1; }
   }
+  FILE *hf = nullptr; uint64_t hh = 14695981039346656037ull;    // hash=файл: сумма всех выводов на каждом такте, чтобы сравнивать сборки
+  void sum() {
+    auto x = [&](uint64_t a) { hh = (hh ^ a) * 1099511628211ull; hh ^= hh >> 29; };
+    x(v.LEDR | (uint64_t)v.LEDG << 18 | (uint64_t)v.VGA_R << 27 | (uint64_t)v.VGA_G << 35 | (uint64_t)v.VGA_B << 43 | (uint64_t)(v.VGA_HS | v.VGA_VS << 1 | v.VGA_CLK << 2 | v.VGA_BLANK_N << 3) << 51 | (uint64_t)(v.AUD_XCK | v.AUD_BCLK << 1 | v.AUD_DACLRCK << 2 | v.AUD_DACDAT << 3 | v.I2C_SCLK << 4) << 55);
+    x(v.SRAM_ADDR | (uint64_t)v.SRAM_DQ__out << 20 | (uint64_t)(v.SRAM_OE_N | v.SRAM_WE_N << 1 | v.SRAM_LB_N << 2 | v.SRAM_UB_N << 3 | v.SD_CLK << 4 | v.SD_CMD << 5 | (v.SD_DAT__out >> 3 & 1) << 6 | (v.I2C_SDAT__en & 1) << 7) << 36);
+    if (!(t & 65535)) fprintf(hf, "%llu %016llx\n", (unsigned long long)t, (unsigned long long)hh);
+  }
   void step() {
-    ps2();
+    ps2(); v.CLOCK_50 = 0; v.eval(); if (hf) sum();             // внешние линии меняются на спаде такта
     v.CLOCK_50 = 1; v.eval(); mem();
     bool b = v.AUD_BCLK;                                        // WM8731: данные АЦП по спаду BCLK
     if (b && !bclk) { if (v.AUD_ADCLRCK != lr) { n = 0; lr = v.AUD_ADCLRCK; } else n++; }
@@ -116,7 +133,7 @@ struct Board {
       memset(work, 0, sizeof work); y = 0; maxx = 0; frames++; frame = true;
     }
     pc = p; hs = h; vs = s;
-    v.CLOCK_50 = 0; v.eval(); t++;
+    t++;
   }
 };
 
@@ -214,15 +231,19 @@ static void fonts() {
 }
 int main(int argc, char **argv) {
   if (argc >= 5 && (std::string(argv[1]) == "--shot" || std::string(argv[1]) == "--ui")) {
-    Board b; const char *dump = nullptr; int N = atoi(argv[2]); b.v.SW = atoi(argv[4]); std::vector<std::pair<int, int>> ev; for (int i = 5; i < argc; i++) { int f, c; if (!strncmp(argv[i], "card=", 5)) { b.card = new Card; std::string p = argv[i] + 5; if (!b.card->load(std::wstring(p.begin(), p.end()))) printf("card error\n"); cardIn = true; continue; } if (!strncmp(argv[i], "sram=", 5)) { dump = argv[i] + 5; continue; } if (sscanf(argv[i], "%d:%d", &f, &c) == 2) ev.push_back({f, c}); }
+    Board b; const char *dump = nullptr; int N = atoi(argv[2]); b.v.SW = atoi(argv[4]); std::vector<std::pair<int, int>> ev; for (int i = 5; i < argc; i++) { int f, c; if (!strncmp(argv[i], "card=", 5)) { b.card = new Card; std::string p = argv[i] + 5; if (!b.card->load(std::wstring(p.begin(), p.end()))) printf("card error\n"); cardIn = true; continue; } if (!strncmp(argv[i], "hash=", 5)) { b.hf = fopen(argv[i] + 5, "w"); continue; } if (!strncmp(argv[i], "sram=", 5)) { dump = argv[i] + 5; continue; } if (sscanf(argv[i], "%d:%d", &f, &c) == 2) ev.push_back({f, c}); }
     DWORD t0 = GetTickCount(); int f = 0; while (f < N) { b.step(); if (b.frame) { b.frame = false; f++; for (auto &e : ev) if (e.first == f) { int c = abs(e.second); if (e.second < 0) ps2q.push_back({0xF0, 0}); ps2q.push_back({c, 0}); } } }
     if (argv[1][2] == 'u') {                                    // снимок всего окна
       sw = b.v.SW; ledr = b.v.LEDR; ledg = b.v.LEDG; ticks = b.t; fonts(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = CW; bi.bmiHeader.biHeight = -CH; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
       void *px; HDC d = CreateCompatibleDC(0); HBITMAP hb = CreateDIBSection(d, &bi, DIB_RGB_COLORS, &px, 0, 0); SelectObject(d, hb); paint(d); GdiFlush(); bmp(argv[3], CW, CH, (uint32_t *)px);
     } else saveBmp(argv[3]);
+    if (b.hf) fclose(b.hf);
     if (dump) { FILE *h = fopen(dump, "wb"); fwrite(b.sram.data(), 1, 1 << 21, h); fclose(h); }
     double s = (GetTickCount() - t0) / 1000.0; printf("%d frames, %.1f s, %.2f fps, %.1f MHz, LEDR %05x LEDG %03x, %dx%d\n", N, s, N / s, b.t / 1e6 / s, (unsigned)b.v.LEDR, (unsigned)b.v.LEDG, shownW, shownH); return 0;
   }
+  // DE2-115.exe [образ.trd|.scl|.img] [кадр:код кадр:-код ...] — открыть окно сразу с картой в гнезде и нажать клавиши
+  for (int i = 1; i < argc; i++) { int f, c; if (sscanf(argv[i], "%d:%d", &f, &c) == 2) { std::lock_guard<std::mutex> g(mx); if (c < 0) ps2q.push_back({0xF0, (uint32_t)f}); ps2q.push_back({abs(c), (uint32_t)f}); }
+    else { std::string p = argv[i]; Card *k = new Card; if (k->load(std::wstring(p.begin(), p.end()))) { cardNew = k; cardSet = true; } else delete k; } }
   FreeConsole(); HINSTANCE hi = GetModuleHandle(0); WNDCLASSW c{}; c.lpfnWndProc = proc; c.hInstance = hi; c.lpszClassName = L"de2"; c.hCursor = LoadCursor(0, IDC_ARROW); RegisterClassW(&c);
   fonts();
   RECT r{0, 0, CW, CH}; DWORD st = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; AdjustWindowRect(&r, st, FALSE);
