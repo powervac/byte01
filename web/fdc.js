@@ -154,6 +154,13 @@ class FDC {
             if (base >= 0) d.data.fill(0xe5, base, base + d.spt * d.ssize);
             d.dirty = true;
           }
+          // the ID field (#F5 #FE, cylinder, side) is kept as written: TR-DOS formats side 1 with cylinder 1
+          // and reads it back to find out whether the drive is double sided
+          if (this.wtId === 2) { this.wtIdCyl = v; this.wtId = 3; }
+          else if (this.wtId === 3) {
+            const d = this.disk; if (d) (d.ids || (d.ids = new Map())).set(this.wtCyl * 2 + this.wtSide, [this.wtIdCyl, v]);
+            this.wtId = 4;
+          } else if (this.wtId < 2) this.wtId = v === 0xf5 ? 1 : this.wtId === 1 && v === 0xfe ? 2 : 0;
           this.wtBytes++;
           if (this.wtBytes > 6250 + 1000) this.finish(0);
         }
@@ -185,7 +192,10 @@ class FDC {
   // The sector is not on the disk: the ВГ93 stays BUSY while the disk turns and only then reports
   // RECORD NOT FOUND. TR-DOS waits to see BUSY first and hangs if the error comes at once
   miss() { this.status = 0x01; this.mode = 0; this.buf = null; this.missAt = this.now() + 700000; }
-  checkMiss() { if (this.missAt && this.now() >= this.missAt) this.finish(0x10); }
+  checkMiss() {
+    if (this.missAt && this.now() >= this.missAt) this.finish(0x10);
+    if (this.mode === 4 && this.now() >= this.wtEnd) this.finish(0); // WRITE TRACK ends after one revolution
+  }
   command(v) {
     this.lastXfer = this.now();
     if ((v & 0xf0) === 0xd0) { // force interrupt
@@ -195,6 +205,7 @@ class FDC {
       this.type = 1;
       this.status = wasBusy ? (this.status & ~1) : 0;
       if (!wasBusy) this.status = 0;
+      if (v & 8) this.intrq = true; // #D8: immediate interrupt, TR-DOS FORMAT waits for it
       return;
     }
     if (this.status & 1 && this.mode) return; // busy
@@ -231,10 +242,11 @@ class FDC {
     if (!d) { this.status = 0x80; return; }
     const cyl = this.cyl[this.drive];
     const side = this.side;
+    const [idCyl, idSide] = (d.ids && d.ids.get(cyl * 2 + side)) || [cyl, side]; // what the track's ID fields say
     switch (v >> 5) {
       case 4: case 5: { // read sector / write sector
         const off = d.offset(cyl, side, this.sector);
-        if (off < 0 || this.track !== cyl) { this.miss(); return; }
+        if (off < 0 || this.track !== idCyl) { this.miss(); return; }
         if ((v >> 5) === 4) {
           this.buf = d.data.subarray(off, off + d.ssize); this.mode = 1;
         } else {
@@ -249,9 +261,9 @@ class FDC {
         if ((v & 0xf0) === 0xc0) {
           const n = d.sizeCode();
           this.idx = ((this.idx || 0) % d.spt) + 1;
-          this.buf = new Uint8Array([cyl, side, this.idx, n, 0, 0]);
+          this.buf = new Uint8Array([idCyl, idSide, this.idx, n, 0, 0]);
           this.pos = 0; this.mode = 3; this.status = 0x03;
-          this.sector = cyl;
+          this.sector = idCyl;
         }
         return;
       case 7:
@@ -260,7 +272,7 @@ class FDC {
         } else { // write track (format) - accept bytes
           // the track is erased only once data actually comes (see write(3)): a WRITE TRACK
           // with no data ends with LOST DATA and leaves the disk as it was (TR-DOS probes with it)
-          this.mode = 4; this.wtBytes = 0; this.status = 0x03;
+          this.mode = 4; this.wtBytes = 0; this.wtId = 0; this.status = 0x03;
           this.wtCyl = cyl; this.wtSide = side;
           // finish after one revolution
           this.busyUntil = 0;
@@ -290,7 +302,6 @@ class FDC {
   }
   tick() {
     this.checkMiss();
-    if (this.mode === 4 && this.now() >= this.wtEnd) this.finish(0);
   }
 }
 root.FDC = FDC; root.Disk = Disk;
