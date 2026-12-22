@@ -17,9 +17,12 @@ const L = [
 ];
 function text(m) { const f = m.rom1 || m.rom, g = new Map(); for (let c = 32; c < 128; c++) g.set(f.slice(0x3c00 + c * 8, 0x3c08 + c * 8).join(), String.fromCharCode(c)); const o = [];
   for (let y = 0; y < 24; y++) { let s = ''; for (let x = 0; x < 32; x++) { const b = []; for (let r = 0; r < 8; r++) b.push(m.read(0x4000 | (y & 0x18) << 8 | r << 8 | (y & 7) << 5 | x)); s += g.get(b.join()) || g.get(b.map((v) => v ^ 255).join()) || '~'; } o.push(s.trimEnd()); } return o.filter(Boolean).join('\n'); }
+if (require.main === module && !dir) { console.log('node dos.js make папка [вид]'); process.exit(1); }
 if (require.main === module) for (const c of L.filter((x) => !process.env.ONLY || process.env.ONLY.split(',').includes(x.n))) {
   const m = machine(c.m128, 0), d = `${dir}/${c.n}`; fs.mkdirSync(d, { recursive: true }); m.trdosOn = true; m.dosRom = fs.readFileSync(W + 'roms/byte128/trdos504t.rom');
   const img = [c.a, c.b].map((x) => x && Buffer.from(x)); m.fdc.drives = img.map((x) => (x ? new Disk(x, 'x.trd') : null)); const s0 = Buffer.alloc(1 << 21); img.forEach((x, i) => x && x.copy(s0, i << 20)); fs.writeFileSync(d + '/sram0.bin', s0);
+  // #FF — просто буфер: Z80 защёлкивает его в конце последнего такта, уже после растяжки. Эмулятор читает порт до неё; здесь момент исправлен
+  const inp = m.in; m.in = (p) => { if (!m.dosActive || (p & 0x83) !== 0x83) return inp(p); const w = m.wait(m.cpu.tstates, p & 0xffff); m.cpu.tstates += w; const v = inp(p); m.cpu.tstates -= w; return v; };
   m.resetTrdos(); m.cpu.tstates = 1; m.beginFrame(); m.skipDraw = true; const log = [], out = []; traceFetches(m, log);   const cmds = []; const fc = m.fdc.command.bind(m.fdc); m.fdc.command = (v) => { cmds.push(v.toString(16)); fc(v); };
  
   for (let f = 0; f < c.frames; f++) {

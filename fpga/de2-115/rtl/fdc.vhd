@@ -22,12 +22,22 @@ architecture rtl of fdc is
   signal tm, idle, rot : unsigned(19 downto 0) := (others => '0');
   signal need, req, we, fill, wany : std_logic := '0'; signal fa : unsigned(11 downto 0) := (others => '0');
   signal fc : unsigned(6 downto 0) := (others => '0'); signal fs, fd : std_logic := '0';
+  -- номер цилиндра и стороны, записанные при разметке: признак, цилиндр, сторона. По ним TR-DOS узнаёт, двухсторонний ли дисковод
+  type tids is array (0 to 511) of std_logic_vector(16 downto 0); signal ids : tids := (others => (others => '0'));
+  signal ia, iwa, sw : std_logic_vector(8 downto 0) := (others => '0'); signal iq, iwd : std_logic_vector(16 downto 0) := (others => '0');
+  signal iwe : std_logic := '0'; signal wid : integer range 0 to 4 := 0; signal icyl, iside, wcyl : byte := x"00";
   signal drv : integer range 0 to 3; signal side, have : std_logic; signal nc : unsigned(6 downto 0);
 begin
   drv <= to_integer(unsigned(sys(1 downto 0))); side <= not sys(4);
   nc <= unsigned(nca) when drv = 0 else unsigned(ncb) when drv = 1 else "0000000";
   have <= '0' when nc = 0 else '1';
   mreq <= req; mwe <= we; busy <= '1' when mode /= 0 else '0';
+  ia <= sys(0) & std_logic_vector(cyl(drv)) & side;
+  icyl <= iq(15 downto 8) when iq(16) = '1' else '0' & std_logic_vector(cyl(drv));
+  iside <= iq(7 downto 0) when iq(16) = '1' else "0000000" & side;
+  process (clk) begin
+    if rising_edge(clk) then iq <= ids(to_integer(unsigned(ia))); if iwe = '1' then ids(to_integer(unsigned(iwa))) <= iwd; end if; end if;
+  end process;
   process (clk)
     variable s : byte; variable c : unsigned(7 downto 0); variable sc : unsigned(7 downto 0); variable lim : unsigned(19 downto 0);
     procedure finish(v : byte) is begin st <= v; mode <= 0; intrq <= '1'; tk <= 0; end;
@@ -43,6 +53,9 @@ begin
     end;
   begin
     if rising_edge(clk) then
+      iwe <= '0';                                           -- диска нет: разметка забывается
+      if (sw(8) = '0' and nca = "0000000") or (sw(8) = '1' and ncb = "0000000") then iwe <= '1'; iwa <= sw; iwd <= (others => '0'); end if;
+      sw <= std_logic_vector(unsigned(sw) + 1);
       if tick = '1' then
         if rot = 699999 then rot <= (others => '0'); else rot <= rot + 1; end if;
         if acc = '1' and (rg = "00" or rg = "11") then idle <= (others => '0');   -- цикл может быть растянут видеоконтроллером
@@ -97,7 +110,7 @@ begin
               if mode = 1 and trk = '1' then s := x"4E"; elsif mode = 1 then s := nxt;
               else
                 case to_integer(pos(2 downto 0)) is
-                  when 0 => s := '0' & std_logic_vector(cyl(drv)); when 1 => s := "0000000" & side;
+                  when 0 => s := icyl; when 1 => s := iside;
                   when 2 => s := std_logic_vector("0000" & idx + 1); when 3 => s := x"01"; when others => s := x"00"; end case;
               end if;
               q <= s; data <= unsigned(s); next_byte;
@@ -136,13 +149,13 @@ begin
                 typ1 <= '0'; pos <= (others => '0');
                 if have = '0' then st <= x"80"; mode <= 0;
                 elsif d(6) = '0' then                       -- чтение и запись сектора
-                  if sector >= 1 and sector <= 16 and '0' & cyl(drv) = track and cyl(drv) < nc then
+                  if sector >= 1 and sector <= 16 and unsigned(icyl) = track and cyl(drv) < nc then
                     st <= x"03"; len <= to_unsigned(256, 13); if d(5) = '0' then mode <= 1; need <= '1'; else mode <= 2; end if;
                   else st <= x"01"; mode <= 0; tk <= 2; tm <= to_unsigned(699999, 20); end if;
                 elsif d(5) = '0' then                       -- чтение адреса
-                  mode <= 3; st <= x"03"; len <= to_unsigned(6, 13); idx <= idx + 1; sector <= '0' & cyl(drv);
+                  mode <= 3; st <= x"03"; len <= to_unsigned(6, 13); idx <= idx + 1; sector <= unsigned(icyl);
                 elsif d(4) = '0' then mode <= 1; trk <= '1'; st <= x"03"; len <= to_unsigned(6250, 13);
-                else mode <= 4; wany <= '0'; st <= x"03"; len <= (others => '0'); fc <= cyl(drv); fs <= side; fd <= sys(0); tk <= 3; tm <= to_unsigned(699999, 20); end if;
+                else mode <= 4; wany <= '0'; wid <= 0; st <= x"03"; len <= (others => '0'); fc <= cyl(drv); fs <= side; fd <= sys(0); tk <= 3; tm <= to_unsigned(699999, 20); end if;
               end if;
             end if;
           when "01" => if st(0) = '0' or mode = 0 then track <= unsigned(d); end if;
@@ -155,6 +168,12 @@ begin
               next_byte;
             elsif mode = 4 then
               if wany = '0' and fc < nc then fill <= '1'; fa <= (others => '0'); end if;
+              case wid is                                   -- поле адреса: #F5 #FE, цилиндр, сторона
+                when 0 => if d = x"F5" then wid <= 1; end if;
+                when 1 => if d = x"FE" then wid <= 2; elsif d /= x"F5" then wid <= 0; end if;
+                when 2 => wcyl <= d; wid <= 3;
+                when 3 => iwe <= '1'; iwa <= fd & std_logic_vector(fc) & fs; iwd <= '1' & wcyl & d; wid <= 4;
+                when others => null; end case;
               wany <= '1'; pos <= pos + 1; if pos = 7250 then finish(x"00"); end if;
             end if;
         end case;
