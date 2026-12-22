@@ -17,6 +17,9 @@
 #include <cwctype>
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <shellapi.h>
+#include "rec.h"
 #include "Vbyte_de2_115.h"
 #include "verilated.h"
 double sc_time_stamp() { return 0; }
@@ -41,6 +44,7 @@ static std::vector<uint32_t> tapeNew; static std::atomic<bool> tapeSet{false};
 static std::atomic<uint32_t> sw{0}, key{15}, ledr{0}, ledg{0}, frames{0};
 static std::atomic<bool> quit{false}, tapeOn{false};
 static std::atomic<uint64_t> ticks{0};
+static std::atomic<int> recWant{0}, recState{0}; static std::atomic<double> recSec{0}; static std::wstring recPath; // запись: 0 нет, 1 идёт, 2 ошибка
 
 // SD-карта в режиме SPI. Образ карты .img или папка: тогда файлы .trd и .scl из неё складываются в том FAT16, запись идёт в сами файлы
 struct Card {
@@ -100,7 +104,7 @@ struct Board {
   int bit = -1, cur = 0; uint32_t ph = 0;                       // PS/2
   int n = 99; bool lr = true; int16_t ain = 0;                  // I2S от кодека
   std::vector<uint32_t> tape; size_t ti = 0; uint32_t tl = 0; bool lvl = false;
-  std::deque<KeyByte> *q = &ps2q; bool frame = false;
+  std::deque<KeyByte> *q = &ps2q; bool frame = false; Rec *rec = nullptr;
   Board() { v.KEY = 15; v.PS2_CLK = 1; v.PS2_DAT = 1; v.I2C_SDAT = 0; v.SD_DAT = 15; v.CLOCK_50 = 0; v.eval(); }
   void ps2() {                                                  // бит 80 мкс: 2240 тактов
     if (bit < 0) { if ((t & 1023) || !q) return; std::lock_guard<std::mutex> g(mx); if (q->empty() || (int32_t)(frames - q->front().from) < 0) return; int b = q->front().b; q->pop_front();
@@ -123,13 +127,14 @@ struct Board {
     bool b = v.AUD_BCLK;                                        // WM8731: данные АЦП по спаду BCLK
     if (b && !bclk) { if (v.AUD_ADCLRCK != lr) { n = 0; lr = v.AUD_ADCLRCK; } else n++; }
     if (!b && bclk) v.AUD_ADCDAT = (n >= 0 && n < 16 && !lr) ? ain >> (15 - n) & 1 : 0;
-    bclk = b;
+    bclk = b; if (rec) rec->i2s(b, v.AUD_DACLRCK, v.AUD_DACDAT);
     if (ti < tape.size()) { if (tl) tl--; else { lvl = !lvl; ain = lvl ? 9000 : -9000; tl = tape[ti++] * 8 - 1; if (ti == tape.size()) { ain = 0; tapeOn = false; } } }
     bool p = v.VGA_CLK, h = v.VGA_HS, s = v.VGA_VS;             // монитор
     if (p && !pc && v.VGA_BLANK_N) { if (x < VW && y < VH) work[y * VW + x] = v.VGA_R << 16 | v.VGA_G << 8 | v.VGA_B; x++; line = true; }
     if (!h && hs) { if (line) { if (x > maxx) maxx = x; y++; } x = 0; line = false; }
     if (!s && vs) {
       if (y > 100) { std::lock_guard<std::mutex> g(mx); memcpy(shown, work, sizeof work); shownW = maxx < VW ? maxx : VW; shownH = y < VH ? y : VH; }
+      if (rec && y > 100) rec->frame(t, work, VW, std::min(maxx, VW), std::min(y, VH));
       memset(work, 0, sizeof work); y = 0; maxx = 0; frames++; frame = true;
     }
     pc = p; hs = h; vs = s;
@@ -156,13 +161,22 @@ static void saveBmp(const char *fn) {
 
 static void simThread() {
   Board b;
+  auto stop = [&] { if (!b.rec) return; bool ok = b.rec->close(); std::wstring f = b.rec->path; delete b.rec; b.rec = nullptr; recState = ok ? 0 : 2; if (ok && !quit) ShellExecuteW(0, 0, L"explorer.exe", (L"/select,\"" + f + L"\"").c_str(), 0, SW_SHOWNORMAL); };
   while (!quit) {
+    if (recWant && !b.rec) { b.rec = new Rec; { std::lock_guard<std::mutex> g(mx); b.rec->path = recPath; } recSec = 0; recState = 1; }
+    if (b.rec) { recSec = b.rec->seconds(); if (!recWant || b.rec->bad) { recWant = 0; stop(); } }
     b.v.SW = sw; b.v.KEY = key;
     if (tapeSet.exchange(false)) { std::lock_guard<std::mutex> g(mx); b.tape = tapeNew; b.ti = 0; b.tl = 28000000; tapeOn = !b.tape.empty(); }
     if (cardSet.exchange(false)) { std::lock_guard<std::mutex> g(mx); delete b.card; b.card = cardNew; cardNew = nullptr; cardIn = b.card != nullptr; b.sdOld = 9; }
     for (int i = 0; i < 20000; i++) b.step();
     ledr = b.v.LEDR; ledg = b.v.LEDG; ticks = b.t;
   }
+  stop();
+}
+static void recToggle() {                                      // файл — в папке video рядом с программой
+  if (recWant) { recWant = 0; return; } if (recState == 1) return;
+  wchar_t e[1024]; GetModuleFileNameW(0, e, 1024); std::wstring d = e; d = d.substr(0, d.find_last_of(L'\\')) + L"\\video"; CreateDirectoryW(d.c_str(), 0); SYSTEMTIME t; GetLocalTime(&t); wchar_t n[64]; swprintf(n, 64, L"\\byte_%04d%02d%02d_%02d%02d%02d.mp4", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+  { std::lock_guard<std::mutex> g(mx); recPath = d + n; } recWant = 1;
 }
 
 // ---- окно ----
@@ -180,18 +194,33 @@ static void sendKey(int sc, bool ext, bool up) {               // код наб�
 static RECT swRect(int i) { int x = SX + (17 - i) * 41; return {x, BY + 78, x + 24, BY + 118}; }
 static RECT keyRect(int i) { int x = SX + (3 - i) * 62; return {x, BY + 136, x + 54, BY + 164}; }
 static RECT tapRect() { return {SX + 260, BY + 136, SX + 338, BY + 164}; }
+static RECT recRect() { return {SX + 285, 9, SX + 395, 35}; }
 static RECT sdRect() { return {SX + 344, BY + 136, SX + 424, BY + 164}; }
 static void text(HDC d, int x, int y, const std::wstring &s, COLORREF c, UINT al = TA_LEFT) { SetTextColor(d, c); SetTextAlign(d, al); TextOutW(d, x, y, s.c_str(), (int)s.size()); }
 static void box(HDC d, RECT r, COLORREF c) { HBRUSH b = CreateSolidBrush(c); FillRect(d, &r, b); DeleteObject(b); }
-static void paint(HDC d) {
-  box(d, {0, 0, CW, CH}, RGB(16, 56, 92)); SetBkMode(d, TRANSPARENT); SelectObject(d, fB);
+// окно любого размера: рисунок CW x CH вписывается в него целиком
+struct Fit { float k, x, y; };
+static Fit fit(int w, int h) { float k = std::min(w / (float)CW, h / (float)CH); if (k <= 0) k = 1; return {k, (w - CW * k) / 2, (h - CH * k) / 2}; }
+// снимок с монитора в пикселях окна: каждая точка — среднее по накрытой площади, поэтому при сжатии строки не пропадают
+static void picture(HDC d, Fit z) {
+  static std::vector<uint32_t> src(VW * VH), out; int sw0, sh0; { std::lock_guard<std::mutex> g(mx); sw0 = shownW; sh0 = shownH; memcpy(src.data(), shown, sizeof shown); }
+  int X = (int)(z.x + z.k * (SX + (SW_ - sw0 * 2) / 2) + .5f), Y = (int)(z.y + z.k * (SY + (SH - sh0) / 2) + .5f), W = (int)(sw0 * 2 * z.k + .5f), H = (int)(sh0 * z.k + .5f); if (W < 1 || H < 1) return;
+  struct Cov { int i, n; float w[8]; }; auto map = [](int to, int from) { std::vector<Cov> v(to); float s = from / (float)to; for (int i = 0; i < to; i++) { float a = i * s, b = std::min((i + 1) * s, (float)from); Cov &c = v[i]; c.i = (int)a; c.n = 0; for (int k = c.i; k < b && k < from && c.n < 8; k++) c.w[c.n++] = (std::min(b, k + 1.f) - std::max(a, (float)k)) / (b - a); } return v; };
+  auto cx = map(W, sw0), cy = map(H, sh0); out.resize((size_t)W * H);
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { float R = .5f, G = .5f, B = .5f; for (int j = 0; j < cy[y].n; j++) for (int i = 0; i < cx[x].n; i++) { float f = cy[y].w[j] * cx[x].w[i]; uint32_t p = src[(cy[y].i + j) * VW + cx[x].i + i]; R += f * (p >> 16 & 255); G += f * (p >> 8 & 255); B += f * (p & 255); }
+    out[(size_t)y * W + x] = (uint32_t)std::min(R, 255.f) << 16 | (uint32_t)std::min(G, 255.f) << 8 | (uint32_t)std::min(B, 255.f); }
+  BITMAPINFO b{}; b.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); b.bmiHeader.biWidth = W; b.bmiHeader.biHeight = -H; b.bmiHeader.biPlanes = 1; b.bmiHeader.biBitCount = 32;
+  XFORM one{1, 0, 0, 1, 0, 0}, t{z.k, 0, 0, z.k, z.x, z.y}; SetWorldTransform(d, &one); SetDIBitsToDevice(d, X, Y, W, H, 0, 0, 0, H, out.data(), &b, DIB_RGB_COLORS); SetWorldTransform(d, &t);
+}
+static void paint(HDC d, int w0 = CW, int h0 = CH) {
+  box(d, {0, 0, w0, h0}, RGB(16, 56, 92)); Fit z = fit(w0, h0); XFORM t{z.k, 0, 0, z.k, z.x, z.y}; SetGraphicsMode(d, GM_ADVANCED); SetWorldTransform(d, &t); SetBkMode(d, TRANSPARENT); SelectObject(d, fB);
   text(d, SX, 12, L"DE2-115 · прошивка byte_de2_115", RGB(255, 255, 255));
   SelectObject(d, fS); wchar_t s[160]; double tm = ticks / 28e6;
-  swprintf(s, 160, L"время платы %.2f с   кадр %u   %.1f кадр/с   %.0f%% скорости", tm, frames.load(), fps, mhz / 28 * 100); text(d, CW - 20, 16, s, RGB(190, 215, 235), TA_RIGHT);
+  swprintf(s, 160, L"плата %.1f с   кадр %u   %.1f кадр/с   %.0f%% скорости", tm, frames.load(), fps, mhz / 28 * 100); text(d, CW - 20, 16, s, RGB(190, 215, 235), TA_RIGHT);
+  { RECT q = recRect(); int st = recState; bool on = st == 1; int c = (int)(recSec * 10); wchar_t b[64]; swprintf(b, 64, on ? L"■ Стоп %d:%02d.%d" : st == 2 ? L"ошибка записи" : L"● Запись видео", c / 600, c / 10 % 60, c % 10);
+    box(d, q, on ? RGB(200, 40, 30) : RGB(60, 62, 70)); text(d, (q.left + q.right) / 2, q.top + 5, b, RGB(255, 255, 255), TA_CENTER); }
   box(d, {SX, SY, SX + SW_, SY + SH}, 0);
-  { std::lock_guard<std::mutex> g(mx); BITMAPINFO b{}; b.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); b.bmiHeader.biWidth = VW; b.bmiHeader.biHeight = -VH; b.bmiHeader.biPlanes = 1; b.bmiHeader.biBitCount = 32;
-    BITMAPINFO c = b; c.bmiHeader.biHeight = -shownH; SetStretchBltMode(d, COLORONCOLOR);
-    StretchDIBits(d, SX + (SW_ - shownW * 2) / 2, SY + (SH - shownH) / 2, shownW * 2, shownH, 0, 0, shownW, shownH, shown, &c, DIB_RGB_COLORS, SRCCOPY); }
+  picture(d, z);
   uint32_t r = ledr, g = ledg, w = sw;
   for (int i = 0; i < 18; i++) { RECT q = swRect(i); int x = q.left; box(d, {x + 6, BY + 40, x + 18, BY + 54}, r >> i & 1 ? RGB(255, 40, 30) : RGB(70, 14, 14));
     text(d, x + 12, BY + 57, L"R" + std::to_wstring(i), RGB(200, 215, 230), TA_CENTER);
@@ -200,25 +229,33 @@ static void paint(HDC d) {
   static const wchar_t *gn[8] = {L"работа", L"PLL", L"лента", L"динамик", L"кодек", L"карта", L"диск", L"меню"};
   for (int i = 0; i < 9; i++) { int x = SX + (8 - i) * 81; box(d, {x, BY + 4, x + 12, BY + 18}, g >> i & 1 ? RGB(60, 255, 70) : RGB(12, 60, 20));
     text(d, x + 16, BY + 3, L"G" + std::to_wstring(i) + (i < 8 ? std::wstring(L" ") + gn[i] : L""), RGB(200, 215, 230)); }
-  for (int i = 0; i < 4; i++) { RECT q = keyRect(i); box(d, q, key >> i & 1 ? RGB(60, 62, 70) : RGB(200, 90, 40)); text(d, (q.left + q.right) / 2, q.top + 6, i ? L"KEY" + std::to_wstring(i) : L"KEY0 ⟲", RGB(255, 255, 255), TA_CENTER); }
+  for (int i = 0; i < 4; i++) { RECT q = keyRect(i); box(d, q, key >> i & 1 ? RGB(60, 62, 70) : RGB(200, 90, 40)); text(d, (q.left + q.right) / 2, q.top + 6, i ? L"KEY" + std::to_wstring(i) : L"Сброс", RGB(255, 255, 255), TA_CENTER); }
   RECT q = tapRect(); box(d, q, tapeOn ? RGB(40, 120, 60) : RGB(60, 62, 70)); text(d, (q.left + q.right) / 2, q.top + 6, tapeOn ? L"играет" : L"лента .tap", RGB(255, 255, 255), TA_CENTER);
   q = sdRect(); box(d, q, cardIn ? RGB(40, 120, 60) : RGB(60, 62, 70)); text(d, (q.left + q.right) / 2, q.top + 6, L"SD-карта", RGB(255, 255, 255), TA_CENTER);
-  text(d, SX + 432, BY + 134, L"SW0 48К · SW1 «Пентагон» · SW2 «Совмест.» · F11 диски", RGB(200, 215, 230));
-  text(d, SX + 432, BY + 150, L"SW3 моно · SW4 без AY · SW5 без TR-DOS · 0, 1, 5 — после KEY0", RGB(200, 215, 230));
+  text(d, SX + 432, BY + 132, L"SW0 48К · SW1 «Пентагон» · SW2 «Совмест.»", RGB(200, 215, 230));
+  text(d, SX + 432, BY + 143, L"SW3 моно · SW4 без AY · SW5 без TR-DOS", RGB(200, 215, 230));
+  text(d, SX + 432, BY + 154, L"SW0, 1, 5 действуют после сброса (F12) · F11 диски", RGB(200, 215, 230));
+}
+static void place(HWND h) {                                    // уместить окно на экране (без панели задач)
+  RECT a, r{0, 0, CW, CH}; SystemParametersInfoW(SPI_GETWORKAREA, 0, &a, 0); AdjustWindowRect(&r, GetWindowLongW(h, GWL_STYLE), FALSE);
+  int ex = r.right - r.left - CW, ey = r.bottom - r.top - CH, W = a.right - a.left, H = a.bottom - a.top; float k = std::min(1.f, std::min((W - ex) / (float)CW, (H - ey) / (float)CH));
+  int w = (int)(CW * k) + ex, q = (int)(CH * k) + ey; SetWindowPos(h, 0, a.left + (W - w) / 2, a.top + (H - q) / 2, w, q, SWP_NOZORDER);
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
   case WM_TIMER: { static uint64_t t0 = 0; static uint32_t f0 = 0; static DWORD m0 = GetTickCount(); DWORD now = GetTickCount();
     if (now - m0 >= 1000) { double s = (now - m0) / 1000.0; mhz = (ticks - t0) / 1e6 / s; fps = (frames - f0) / s; t0 = ticks; f0 = frames; m0 = now; } InvalidateRect(h, 0, FALSE); return 0; }
   case WM_ERASEBKGND: return 1;
-  case WM_PAINT: { PAINTSTRUCT p; HDC d = BeginPaint(h, &p), c = CreateCompatibleDC(d); HBITMAP b = CreateCompatibleBitmap(d, CW, CH); HGDIOBJ o = SelectObject(c, b); paint(c); BitBlt(d, 0, 0, CW, CH, c, 0, 0, SRCCOPY); SelectObject(c, o); DeleteObject(b); DeleteDC(c); EndPaint(h, &p); return 0; }
+  case WM_DISPLAYCHANGE: if (!IsZoomed(h) && !IsIconic(h)) place(h); break;
+  case WM_PAINT: { PAINTSTRUCT p; HDC d = BeginPaint(h, &p), c = CreateCompatibleDC(d); RECT q; GetClientRect(h, &q); HBITMAP b = CreateCompatibleBitmap(d, q.right, q.bottom); HGDIOBJ o = SelectObject(c, b); paint(c, q.right, q.bottom); XFORM t{1, 0, 0, 1, 0, 0}; SetWorldTransform(c, &t); BitBlt(d, 0, 0, q.right, q.bottom, c, 0, 0, SRCCOPY); SelectObject(c, o); DeleteObject(b); DeleteDC(c); EndPaint(h, &p); return 0; }
   case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_KEYUP: case WM_SYSKEYUP:
     if (w == VK_F4 && (GetKeyState(VK_MENU) & 0x8000)) break;
     if (!((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && (l & 1 << 30))) sendKey(l >> 16 & 255, l >> 24 & 1, m == WM_KEYUP || m == WM_SYSKEYUP); return 0;
   case WM_KILLFOCUS: for (int i = 0; i < 512; i++) if (held[i]) sendKey(i & 255, i > 255, true); return 0;
-  case WM_LBUTTONDOWN: { POINT p{(short)LOWORD(l), (short)HIWORD(l)}; for (int i = 0; i < 18; i++) { RECT r = swRect(i); if (PtInRect(&r, p)) sw ^= 1u << i; }
+  case WM_LBUTTONDOWN: { RECT q; GetClientRect(h, &q); Fit z = fit(q.right, q.bottom); POINT p{(int)(((short)LOWORD(l) - z.x) / z.k), (int)(((short)HIWORD(l) - z.y) / z.k)}; for (int i = 0; i < 18; i++) { RECT r = swRect(i); if (PtInRect(&r, p)) sw ^= 1u << i; }
     for (int i = 0; i < 4; i++) { RECT r = keyRect(i); if (PtInRect(&r, p)) { key &= ~(1u << i); SetCapture(h); } }
-    RECT r = tapRect(); if (PtInRect(&r, p)) { wchar_t fn[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = h; o.lpstrFilter = L"TAP\0*.tap\0"; o.lpstrFile = fn; o.nMaxFile = 1024; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+    RECT r = recRect(); if (PtInRect(&r, p)) recToggle();
+    r = tapRect(); if (PtInRect(&r, p)) { wchar_t fn[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = h; o.lpstrFilter = L"TAP\0*.tap\0"; o.lpstrFile = fn; o.nMaxFile = 1024; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
       if (GetOpenFileNameW(&o)) { auto t = loadTap(fn); std::lock_guard<std::mutex> g(mx); tapeNew = t; tapeSet = true; } }
     r = sdRect(); if (PtInRect(&r, p)) { wchar_t fn[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = h; o.lpstrTitle = L"SD-карта: выберите любой .trd или .scl — картой станет вся его папка"; o.lpstrFilter = L"Диски TR-DOS, образ карты\0*.trd;*.scl;*.img\0"; o.lpstrFile = fn; o.nMaxFile = 1024; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
       if (GetOpenFileNameW(&o)) { Card *c = new Card; if (!c->load(fn)) { delete c; c = nullptr; } std::lock_guard<std::mutex> g(mx); delete cardNew; cardNew = c; cardSet = true; } } return 0; }
@@ -231,22 +268,26 @@ static void fonts() {
 }
 int main(int argc, char **argv) {
   if (argc >= 5 && (std::string(argv[1]) == "--shot" || std::string(argv[1]) == "--ui")) {
-    Board b; const char *dump = nullptr; int N = atoi(argv[2]); b.v.SW = atoi(argv[4]); std::vector<std::pair<int, int>> ev; for (int i = 5; i < argc; i++) { int f, c; if (!strncmp(argv[i], "card=", 5)) { b.card = new Card; std::string p = argv[i] + 5; if (!b.card->load(std::wstring(p.begin(), p.end()))) printf("card error\n"); cardIn = true; continue; } if (!strncmp(argv[i], "hash=", 5)) { b.hf = fopen(argv[i] + 5, "w"); continue; } if (!strncmp(argv[i], "sram=", 5)) { dump = argv[i] + 5; continue; } if (sscanf(argv[i], "%d:%d", &f, &c) == 2) ev.push_back({f, c}); }
+    Board b; const char *dump = nullptr; int N = atoi(argv[2]); b.v.SW = atoi(argv[4]); std::vector<std::pair<int, int>> ev; for (int i = 5; i < argc; i++) { int f, c; if (!strncmp(argv[i], "card=", 5)) { b.card = new Card; std::string p = argv[i] + 5; if (!b.card->load(std::wstring(p.begin(), p.end()))) printf("card error\n"); cardIn = true; continue; } if (!strncmp(argv[i], "rec=", 4)) { std::string p = argv[i] + 4; b.rec = new Rec; b.rec->path = std::wstring(p.begin(), p.end()); continue; } if (!strncmp(argv[i], "hash=", 5)) { b.hf = fopen(argv[i] + 5, "w"); continue; } if (!strncmp(argv[i], "sram=", 5)) { dump = argv[i] + 5; continue; } if (sscanf(argv[i], "%d:%d", &f, &c) == 2) ev.push_back({f, c}); }
     DWORD t0 = GetTickCount(); int f = 0; while (f < N) { b.step(); if (b.frame) { b.frame = false; f++; for (auto &e : ev) if (e.first == f) { int c = abs(e.second); if (e.second < 0) ps2q.push_back({0xF0, 0}); ps2q.push_back({c, 0}); } } }
-    if (argv[1][2] == 'u') {                                    // снимок всего окна
-      sw = b.v.SW; ledr = b.v.LEDR; ledg = b.v.LEDG; ticks = b.t; fonts(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = CW; bi.bmiHeader.biHeight = -CH; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
-      void *px; HDC d = CreateCompatibleDC(0); HBITMAP hb = CreateDIBSection(d, &bi, DIB_RGB_COLORS, &px, 0, 0); SelectObject(d, hb); paint(d); GdiFlush(); bmp(argv[3], CW, CH, (uint32_t *)px);
+    if (argv[1][2] == 'u') {                                    // снимок всего окна; win=ШxВ — его размер
+      int w0 = CW, h0 = CH; for (int i = 5; i < argc; i++) sscanf(argv[i], "win=%dx%d", &w0, &h0);
+      sw = b.v.SW; ledr = b.v.LEDR; ledg = b.v.LEDG; ticks = b.t; fonts(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = w0; bi.bmiHeader.biHeight = -h0; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+      void *px; HDC d = CreateCompatibleDC(0); HBITMAP hb = CreateDIBSection(d, &bi, DIB_RGB_COLORS, &px, 0, 0); SelectObject(d, hb); paint(d, w0, h0); GdiFlush(); bmp(argv[3], w0, h0, (uint32_t *)px);
     } else saveBmp(argv[3]);
-    if (b.hf) fclose(b.hf);
+    if (b.hf) fclose(b.hf); if (b.rec) { bool ok = b.rec->close(); printf("video %s, %.3f s\n", ok ? "ok" : "ERROR", b.rec->seconds()); }
     if (dump) { FILE *h = fopen(dump, "wb"); fwrite(b.sram.data(), 1, 1 << 21, h); fclose(h); }
     double s = (GetTickCount() - t0) / 1000.0; printf("%d frames, %.1f s, %.2f fps, %.1f MHz, LEDR %05x LEDG %03x, %dx%d\n", N, s, N / s, b.t / 1e6 / s, (unsigned)b.v.LEDR, (unsigned)b.v.LEDG, shownW, shownH); return 0;
   }
-  // DE2-115.exe [образ.trd|.scl|.img] [кадр:код кадр:-код ...] — открыть окно сразу с картой в гнезде и нажать клавиши
-  for (int i = 1; i < argc; i++) { int f, c; if (sscanf(argv[i], "%d:%d", &f, &c) == 2) { std::lock_guard<std::mutex> g(mx); if (c < 0) ps2q.push_back({0xF0, (uint32_t)f}); ps2q.push_back({abs(c), (uint32_t)f}); }
-    else { std::string p = argv[i]; Card *k = new Card; if (k->load(std::wstring(p.begin(), p.end()))) { cardNew = k; cardSet = true; } else delete k; } }
+  // DE2-115.exe [образ.trd|.scl|.img] [кадр:код кадр:-код ...] — окно с картой в гнезде; без списка клавиш диск сам ставится
+  // на A (F11, Enter, Esc) и остаётся меню 128
+  bool keys = false, img = false;
+  for (int i = 1; i < argc; i++) { int f, c; if (sscanf(argv[i], "%d:%d", &f, &c) == 2) { keys = true; std::lock_guard<std::mutex> g(mx); if (c < 0) ps2q.push_back({0xF0, (uint32_t)f}); ps2q.push_back({abs(c), (uint32_t)f}); }
+    else { std::string p = argv[i]; Card *k = new Card; if (k->load(std::wstring(p.begin(), p.end()))) { cardNew = k; cardSet = true; img = true; } else delete k; } }
+  if (img && !keys) for (auto e : std::vector<std::pair<int, int>>{{30, 120}, {36, -120}, {50, 90}, {54, -90}, {130, 118}, {136, -118}}) { std::lock_guard<std::mutex> g(mx); if (e.second < 0) ps2q.push_back({0xF0, (uint32_t)e.first}); ps2q.push_back({abs(e.second), (uint32_t)e.first}); }
   FreeConsole(); HINSTANCE hi = GetModuleHandle(0); WNDCLASSW c{}; c.lpfnWndProc = proc; c.hInstance = hi; c.lpszClassName = L"de2"; c.hCursor = LoadCursor(0, IDC_ARROW); RegisterClassW(&c);
   fonts();
-  RECT r{0, 0, CW, CH}; DWORD st = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; AdjustWindowRect(&r, st, FALSE);
-  HWND h = CreateWindowW(L"de2", L"Виртуальная плата DE2-115 — прошивка «Байт»", st, 60, 20, r.right - r.left, r.bottom - r.top, 0, 0, hi, 0); ShowWindow(h, SW_SHOW); SetForegroundWindow(h); SetTimer(h, 1, 50, 0);
+  DWORD st = WS_OVERLAPPEDWINDOW;
+  HWND h = CreateWindowW(L"de2", L"Виртуальная плата DE2-115 — прошивка «Байт»", st, 60, 20, CW, CH, 0, 0, hi, 0); place(h); ShowWindow(h, SW_SHOW); SetForegroundWindow(h); SetTimer(h, 1, 50, 0);
   std::thread t(simThread); MSG m; while (GetMessage(&m, 0, 0, 0)) { DispatchMessage(&m); } quit = true; t.join(); return 0;
 }

@@ -15,7 +15,7 @@ $fl="-std=c++20 -O3 -march=native -fno-strict-aliasing -DVL_IGNORE_UNKNOWN_ARCH 
 function Build($extra){
  $ps=$src|%{ $n=[IO.Path]::GetFileNameWithoutExtension($_); Start-Process "$T\w64devkit\bin\g++.exe" "$($fl -join ' ') $extra -c $_ -o $b/$n.o" -NoNewWindow -PassThru -RedirectStandardError "$b\$n.err" }; $ps|%{$_.WaitForExit()}
  Get-ChildItem $b\*.err|?{Select-String $_ -Pattern 'error' -Quiet}|%{$_.Name;Get-Content $_ -TotalCount 12}
- & g++ -static $extra.Split(' ') -o vboard/board.exe ($src|%{"$b/"+[IO.Path]::GetFileNameWithoutExtension($_)+'.o'}) -lgdi32 -lcomdlg32 -lbcrypt -lpsapi 2>&1|select -First 15|%{"$_"} }
+ & g++ -static $extra.Split(' ') -o vboard/board.exe ($src|%{"$b/"+[IO.Path]::GetFileNameWithoutExtension($_)+'.o'}) -lgdi32 -lcomdlg32 -lbcrypt -lpsapi -lmfplat -lmfreadwrite -lmfuuid -lole32 -lshell32 2>&1|select -First 15|%{"$_"} }
 Get-ChildItem $b -Recurse -Filter *.gcda|Remove-Item
 Build '-fprofile-generate -fprofile-update=single'; & vboard\board.exe --shot 30 $b\t.bmp 0; Build '-fprofile-use -fprofile-partial-training -Wno-missing-profile'
 "$([int]$sw.Elapsed.TotalSeconds) s"; Get-Item vboard\board.exe|%{"$($_.Name) $($_.Length)"}
