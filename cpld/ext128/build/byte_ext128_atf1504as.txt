@@ -1,0 +1,26 @@
+Microchip POF2JED  Version 4.45.1 Mar 13 2018
+Copyright 2018 Microchip. All Rights Reserved.
+
+  EPM7064SLC84-10 --> 1504asPLCC84
+Input file                : byte_ext128_atf1504as.pof
+Output file               : byte_ext128_atf1504as.jed
+Conversion Report file    : byte_ext128_atf1504as.txt
+
+Conversion is completed
+
+Options :  (1504 only)
+   Powerdown :		OFF
+   Security Bit :	AUTO
+   Slew Rate :		AUTO
+   PinClk :		OFF
+   Race Coverage :	ON
+   Pin Keeper :		OFF
+   Macrocell Low Power:	AUTO
+   Power Reset :	ALWAYS
+   ITD on GCLK1 :	ON
+   ITD on GCLK2 :	ON
+   ITD on GCLK3 :	ON
+   Open Collector :	AUTO
+   JTAG mode :		AUTO
+   TDI Pullup :		OFF
+   TMS Pullup :		OFF

@@ -1,0 +1,594 @@
+{
+ "parts": {
+  "D1": {
+   "fp": "Package_LCC:PLCC-84_THT-Socket",
+   "val": "ATF1508AS",
+   "pads": {
+    "83": "14MHZ",
+    "4": "3.5MHZ",
+    "6": "/MREQ",
+    "8": "/IORQ",
+    "9": "/RD",
+    "10": "/WR",
+    "11": "/RFSH",
+    "1": "/RES",
+    "12": "A0",
+    "15": "A1",
+    "16": "A14",
+    "17": "A15",
+    "18": "D0",
+    "20": "D1",
+    "21": "D2",
+    "22": "D3",
+    "24": "D4",
+    "25": "D5",
+    "27": "D6",
+    "28": "D7",
+    "58": "MD0",
+    "57": "MD1",
+    "56": "MD2",
+    "55": "MD3",
+    "54": "MD4",
+    "52": "MD5",
+    "51": "MD6",
+    "50": "MD7",
+    "69": "VA0",
+    "44": "VA1",
+    "45": "VA2",
+    "48": "VA3",
+    "46": "VA4",
+    "70": "VA5",
+    "41": "VA6",
+    "60": "RA0",
+    "61": "RA1",
+    "63": "RA2",
+    "64": "RA3",
+    "65": "RA4",
+    "67": "RA5",
+    "68": "RA6",
+    "81": "OLDBLK",
+    "84": "PENT",
+    "2": "M128",
+    "33": "SEL20",
+    "34": "SEL47",
+    "35": "SEL24",
+    "36": "LATTR",
+    "37": "LPIX",
+    "39": "BLK",
+    "40": "/MWE",
+    "49": "/MOE",
+    "73": "SA14",
+    "76": "SA15",
+    "74": "SA16",
+    "75": "SA17",
+    "77": "ROM14",
+    "79": "ROM15",
+    "80": "/COMPAT",
+    "29": "BDIR",
+    "30": "BC1",
+    "3": "+5V",
+    "13": "+5V",
+    "26": "+5V",
+    "38": "+5V",
+    "43": "+5V",
+    "53": "+5V",
+    "66": "+5V",
+    "78": "+5V",
+    "7": "GND",
+    "19": "GND",
+    "32": "GND",
+    "42": "GND",
+    "47": "GND",
+    "59": "GND",
+    "72": "GND",
+    "82": "GND",
+    "14": "TDI",
+    "23": "TMS",
+    "62": "TCK",
+    "71": "TDO"
+   }
+  },
+  "D2": {
+   "fp": "Package_DIP:DIP-32_W15.24mm_Socket_LongPads",
+   "val": "AS6C4008-55PCN",
+   "pads": {
+    "12": "RA0",
+    "11": "RA1",
+    "10": "RA2",
+    "9": "RA3",
+    "8": "RA4",
+    "7": "RA5",
+    "6": "RA6",
+    "5": "VA0",
+    "27": "VA1",
+    "26": "VA2",
+    "23": "VA3",
+    "25": "VA4",
+    "4": "VA5",
+    "28": "VA6",
+    "3": "SA14",
+    "31": "SA15",
+    "2": "SA16",
+    "30": "SA17",
+    "1": "GND",
+    "13": "MD0",
+    "14": "MD1",
+    "15": "MD2",
+    "17": "MD3",
+    "18": "MD4",
+    "19": "MD5",
+    "20": "MD6",
+    "21": "MD7",
+    "22": "GND",
+    "24": "/MOE",
+    "29": "/MWE",
+    "32": "+5V",
+    "16": "GND"
+   }
+  },
+  "D3": {
+   "fp": "Package_DIP:DIP-28_W15.24mm_Socket_LongPads",
+   "val": "AY-3-8912",
+   "pads": {
+    "28": "D0",
+    "27": "D1",
+    "26": "D2",
+    "25": "D3",
+    "24": "D4",
+    "23": "D5",
+    "22": "D6",
+    "21": "D7",
+    "18": "BDIR",
+    "20": "BC1",
+    "19": "+5V",
+    "17": "+5V",
+    "15": "1.75MHZ",
+    "16": "/RES",
+    "3": "+5V",
+    "6": "GND",
+    "5": "AYA",
+    "4": "AYB",
+    "1": "AYC"
+   }
+  },
+  "R1": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "1k",
+   "pads": {
+    "1": "+5V",
+    "2": "PENT"
+   }
+  },
+  "R2": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "1k",
+   "pads": {
+    "1": "+5V",
+    "2": "M128"
+   }
+  },
+  "R3": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "10k",
+   "pads": {
+    "1": "+5V",
+    "2": "TDI"
+   }
+  },
+  "R4": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "10k",
+   "pads": {
+    "1": "+5V",
+    "2": "TMS"
+   }
+  },
+  "R5": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "10k",
+   "pads": {
+    "1": "TCK",
+    "2": "GND"
+   }
+  },
+  "R6": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "1k",
+   "pads": {
+    "1": "AYA",
+    "2": "GND"
+   }
+  },
+  "R9": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "8k2",
+   "pads": {
+    "1": "AYA",
+    "2": "FX0"
+   }
+  },
+  "R7": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "1k",
+   "pads": {
+    "1": "AYB",
+    "2": "GND"
+   }
+  },
+  "R10": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "8k2",
+   "pads": {
+    "1": "AYB",
+    "2": "FX0"
+   }
+  },
+  "R8": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "1k",
+   "pads": {
+    "1": "AYC",
+    "2": "GND"
+   }
+  },
+  "R11": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "8k2",
+   "pads": {
+    "1": "AYC",
+    "2": "FX0"
+   }
+  },
+  "R12": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "4k7",
+   "pads": {
+    "1": "AYA",
+    "2": "MIXL"
+   }
+  },
+  "R13": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "10k",
+   "pads": {
+    "1": "AYC",
+    "2": "MIXL"
+   }
+  },
+  "R14": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "4k7",
+   "pads": {
+    "1": "AYB",
+    "2": "MIXR"
+   }
+  },
+  "R15": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "10k",
+   "pads": {
+    "1": "AYC",
+    "2": "MIXR"
+   }
+  },
+  "C11": {
+   "fp": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+   "val": "10u",
+   "pads": {
+    "1": "MIXL",
+    "2": "OUTL"
+   }
+  },
+  "C12": {
+   "fp": "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+   "val": "10u",
+   "pads": {
+    "1": "MIXR",
+    "2": "OUTR"
+   }
+  },
+  "C13": {
+   "fp": "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm",
+   "val": "47u",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C1": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C2": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C3": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C4": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C5": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C6": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C7": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C8": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C9": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C10": {
+   "fp": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+   "val": "100n",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "R16": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "33",
+   "pads": {
+    "1": "14MHZ_W",
+    "2": "14MHZ"
+   }
+  },
+  "R17": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "33",
+   "pads": {
+    "1": "SEL47_W",
+    "2": "SEL47"
+   }
+  },
+  "R18": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "33",
+   "pads": {
+    "1": "LATTR_W",
+    "2": "LATTR"
+   }
+  },
+  "R19": {
+   "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+   "val": "33",
+   "pads": {
+    "1": "LPIX_W",
+    "2": "LPIX"
+   }
+  },
+  "J1": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x21_P2.54mm_Vertical",
+   "val": "Z80 DD42",
+   "pads": {
+    "1": "/RES",
+    "2": "/RFSH",
+    "3": "/WR",
+    "4": "/RD",
+    "5": "/IORQ",
+    "6": "/MREQ",
+    "7": "GND",
+    "8": "A0",
+    "9": "A1",
+    "10": "A14",
+    "11": "A15",
+    "12": "GND",
+    "13": "D0",
+    "14": "D1",
+    "15": "D2",
+    "16": "D3",
+    "17": "D4",
+    "18": "D5",
+    "19": "D6",
+    "20": "D7",
+    "21": "GND"
+   },
+   "wires": true
+  },
+  "J2": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x17_P2.54mm_Vertical",
+   "val": "DD43-DD50",
+   "pads": {
+    "1": "MD0",
+    "2": "MD1",
+    "3": "MD2",
+    "4": "MD3",
+    "5": "MD4",
+    "6": "MD5",
+    "7": "MD6",
+    "8": "MD7",
+    "9": "GND",
+    "10": "VA0",
+    "11": "VA1",
+    "12": "VA2",
+    "13": "VA3",
+    "14": "VA4",
+    "15": "VA5",
+    "16": "VA6",
+    "17": "GND"
+   },
+   "wires": true
+  },
+  "J3": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical",
+   "val": "CLK, ROM",
+   "pads": {
+    "1": "14MHZ_W",
+    "2": "GND",
+    "3": "3.5MHZ",
+    "4": "GND",
+    "5": "1.75MHZ",
+    "6": "GND",
+    "7": "OLDBLK",
+    "8": "/COMPAT",
+    "9": "ROM15",
+    "10": "ROM14"
+   },
+   "wires": true
+  },
+  "J4": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical",
+   "val": "VIDEO",
+   "pads": {
+    "1": "SEL20",
+    "2": "SEL47_W",
+    "3": "GND",
+    "4": "SEL24",
+    "5": "LATTR_W",
+    "6": "GND",
+    "7": "LPIX_W",
+    "8": "BLK"
+   },
+   "wires": true
+  },
+  "J5": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical",
+   "val": "SWITCH",
+   "pads": {
+    "1": "PENT",
+    "2": "GND",
+    "3": "PENT",
+    "4": "M128",
+    "5": "GND"
+   },
+   "wires": true
+  },
+  "J6": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical",
+   "val": "AUDIO",
+   "pads": {
+    "1": "FX0",
+    "2": "GND",
+    "3": "OUTL",
+    "4": "GND",
+    "5": "OUTR"
+   },
+   "wires": true
+  },
+  "J7": {
+   "fp": "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
+   "val": "POWER",
+   "pads": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "J8": {
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical",
+   "val": "JTAG",
+   "pads": {
+    "1": "TCK",
+    "2": "GND",
+    "3": "TDO",
+    "4": "+5V",
+    "5": "TMS",
+    "9": "TDI",
+    "10": "GND"
+   }
+  }
+ },
+ "label": {
+  "D0": "D0 42.14",
+  "D1": "D1 42.15",
+  "D2": "D2 42.12",
+  "D3": "D3 42.8",
+  "D4": "D4 42.7",
+  "D5": "D5 42.9",
+  "D6": "D6 42.10",
+  "D7": "D7 42.13",
+  "A0": "A0 42.30",
+  "A1": "A1 42.31",
+  "A14": "A14 42.4",
+  "A15": "A15 42.5",
+  "/MREQ": "/MREQ 42.19",
+  "/IORQ": "/IORQ 42.20",
+  "/RD": "/RD 42.21",
+  "/WR": "/WR 42.22",
+  "/RES": "/RES 42.26",
+  "/RFSH": "/RFSH 42.28",
+  "14MHZ_W": "14MHZ 2.2",
+  "3.5MHZ": "3.5MHZ 2.13",
+  "1.75MHZ": "1.75MHZ 2.12",
+  "OLDBLK": "OLDBLK 26.6",
+  "VA0": "VA0 43.5",
+  "VA1": "VA1 43.7",
+  "VA2": "VA2 43.6",
+  "VA3": "VA3 43.12",
+  "VA4": "VA4 43.11",
+  "VA5": "VA5 43.10",
+  "VA6": "VA6 43.13",
+  "MD0": "MD0 43.14",
+  "MD1": "MD1 44.14",
+  "MD2": "MD2 45.14",
+  "MD3": "MD3 46.14",
+  "MD4": "MD4 47.14",
+  "MD5": "MD5 48.14",
+  "MD6": "MD6 49.14",
+  "MD7": "MD7 50.14",
+  "SEL20": "SEL20 22.10",
+  "SEL47_W": "SEL47 14.11",
+  "SEL24": "SEL24 23.2",
+  "LPIX_W": "LPIX 23.3",
+  "LATTR_W": "LATTR 27.11",
+  "BLK": "BLK 26.9",
+  "/COMPAT": "/COMPAT 29.13",
+  "ROM14": "ROM14 72.27",
+  "ROM15": "ROM15 72.1",
+  "PENT": "PENT",
+  "M128": "M128",
+  "FX0": "FX0",
+  "OUTL": "LEFT",
+  "OUTR": "RIGHT",
+  "GND": "GND"
+ }
+}

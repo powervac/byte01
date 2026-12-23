@@ -1,0 +1,678 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 2086" width="2400" height="2086" font-family="Arial, Helvetica, sans-serif"><rect width="2400" height="2086" fill="#fff"/><text x="1200.0" y="56" font-size="36" fill="#17202a" text-anchor="middle" font-weight="bold">«Байт» 48К → 128К: плата с ПЛИС, статической памятью и AY-3-8912</text>
+<text x="1200.0" y="90" font-size="19" fill="#5b6675" text-anchor="middle" font-weight="normal">Собрано в Quartus, логика проверена программно, на железе не проверялась. Одинаковые имена — одна цепь. Синие цепи идут проводами на плату «Байта».</text>
+<rect x="170" y="130" width="290" height="826" fill="#fbf8e6" stroke="#17202a" stroke-width="2.4"/>
+<text x="315.0" y="156" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D1  ATF1504AS</text>
+<text x="315.0" y="178" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">PLCC84</text>
+<line x1="144" y1="208" x2="170" y2="208" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="214" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">83</text>
+<text x="138" y="214" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">14MHZ</text>
+<line x1="144" y1="233" x2="170" y2="233" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="239" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">4</text>
+<text x="138" y="239" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">3.5MHZ</text>
+<line x1="144" y1="283" x2="170" y2="283" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="289" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">18</text>
+<text x="138" y="289" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D0</text>
+<line x1="144" y1="308" x2="170" y2="308" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="314" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">20</text>
+<text x="138" y="314" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D1</text>
+<line x1="144" y1="333" x2="170" y2="333" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="339" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">21</text>
+<text x="138" y="339" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D2</text>
+<line x1="144" y1="358" x2="170" y2="358" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="364" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">22</text>
+<text x="138" y="364" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D3</text>
+<line x1="144" y1="383" x2="170" y2="383" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="389" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">24</text>
+<text x="138" y="389" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D4</text>
+<line x1="144" y1="408" x2="170" y2="408" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="414" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">25</text>
+<text x="138" y="414" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D5</text>
+<line x1="144" y1="458" x2="170" y2="458" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="464" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">12</text>
+<text x="138" y="464" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">A0</text>
+<line x1="144" y1="483" x2="170" y2="483" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="489" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">15</text>
+<text x="138" y="489" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">A1</text>
+<line x1="144" y1="508" x2="170" y2="508" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="514" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">16</text>
+<text x="138" y="514" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">A14</text>
+<line x1="144" y1="533" x2="170" y2="533" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="539" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">17</text>
+<text x="138" y="539" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">A15</text>
+<line x1="144" y1="583" x2="170" y2="583" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="589" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">5</text>
+<text x="138" y="589" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/MREQ</text>
+<line x1="144" y1="608" x2="170" y2="608" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="614" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">6</text>
+<text x="138" y="614" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/IORQ</text>
+<line x1="144" y1="633" x2="170" y2="633" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="639" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">8</text>
+<text x="138" y="639" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/RD</text>
+<line x1="144" y1="658" x2="170" y2="658" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="664" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">9</text>
+<text x="138" y="664" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/WR</text>
+<line x1="144" y1="683" x2="170" y2="683" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="689" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">10</text>
+<text x="138" y="689" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/RFSH</text>
+<line x1="144" y1="708" x2="170" y2="708" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="714" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">11</text>
+<text x="138" y="714" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/RES</text>
+<line x1="144" y1="758" x2="170" y2="758" stroke="#0b57c2" stroke-width="2"/>
+<text x="178" y="764" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">27</text>
+<text x="138" y="764" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">OLDBLK</text>
+<line x1="144" y1="783" x2="170" y2="783" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="789" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">28</text>
+<text x="138" y="789" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">PENT</text>
+<line x1="144" y1="808" x2="170" y2="808" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="814" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">29</text>
+<text x="138" y="814" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">M128</text>
+<line x1="144" y1="858" x2="170" y2="858" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="864" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">14</text>
+<text x="138" y="864" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">TDI</text>
+<line x1="144" y1="883" x2="170" y2="883" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="889" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">23</text>
+<text x="138" y="889" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">TMS</text>
+<line x1="144" y1="908" x2="170" y2="908" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="914" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">62</text>
+<text x="138" y="914" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">TCK</text>
+<line x1="144" y1="933" x2="170" y2="933" stroke="#17202a" stroke-width="2"/>
+<text x="178" y="939" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">71</text>
+<text x="138" y="939" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">TDO</text>
+<line x1="460" y1="208" x2="486" y2="208" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="214" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">33</text>
+<text x="492" y="214" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL20</text>
+<line x1="460" y1="233" x2="486" y2="233" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="239" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">34</text>
+<text x="492" y="239" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL47</text>
+<line x1="460" y1="258" x2="486" y2="258" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="264" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">35</text>
+<text x="492" y="264" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL24</text>
+<line x1="460" y1="283" x2="486" y2="283" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="289" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">36</text>
+<text x="492" y="289" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">LATTR</text>
+<line x1="460" y1="308" x2="486" y2="308" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="314" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">37</text>
+<text x="492" y="314" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">LPIX</text>
+<line x1="460" y1="333" x2="486" y2="333" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="339" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">39</text>
+<text x="492" y="339" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">BLK</text>
+<line x1="460" y1="383" x2="486" y2="383" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="389" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">44</text>
+<text x="492" y="389" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">ROWLE</text>
+<line x1="460" y1="408" x2="486" y2="408" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="414" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">54</text>
+<text x="492" y="414" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RDLE</text>
+<line x1="460" y1="433" x2="486" y2="433" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="439" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">55</text>
+<text x="492" y="439" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/RDOE</text>
+<line x1="460" y1="458" x2="486" y2="458" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="464" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">56</text>
+<text x="492" y="464" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/WROE</text>
+<line x1="460" y1="508" x2="486" y2="508" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="514" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">46</text>
+<text x="492" y="514" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/MOE</text>
+<line x1="460" y1="533" x2="486" y2="533" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="539" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">45</text>
+<text x="492" y="539" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/MWE</text>
+<line x1="460" y1="583" x2="486" y2="583" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="589" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">48</text>
+<text x="492" y="589" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">SA14</text>
+<line x1="460" y1="608" x2="486" y2="608" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="614" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">49</text>
+<text x="492" y="614" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">SA15</text>
+<line x1="460" y1="633" x2="486" y2="633" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="639" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">50</text>
+<text x="492" y="639" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">SA16</text>
+<line x1="460" y1="658" x2="486" y2="658" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="664" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">51</text>
+<text x="492" y="664" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">SA17</text>
+<line x1="460" y1="683" x2="486" y2="683" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="689" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">52</text>
+<text x="492" y="689" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">SA18</text>
+<line x1="460" y1="733" x2="486" y2="733" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="739" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">63</text>
+<text x="492" y="739" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">ROM14</text>
+<line x1="460" y1="758" x2="486" y2="758" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="764" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">64</text>
+<text x="492" y="764" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">ROM15</text>
+<line x1="460" y1="783" x2="486" y2="783" stroke="#0b57c2" stroke-width="2"/>
+<text x="452" y="789" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">65</text>
+<text x="492" y="789" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/COMPAT</text>
+<line x1="460" y1="833" x2="486" y2="833" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="839" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">67</text>
+<text x="492" y="839" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">BDIR</text>
+<line x1="460" y1="858" x2="486" y2="858" stroke="#17202a" stroke-width="2"/>
+<text x="452" y="864" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">68</text>
+<text x="492" y="864" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">BC1</text>
+<text x="170" y="984" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">+5 В: 3, 13, 26, 38, 43, 53, 66, 78</text>
+<text x="170" y="1008" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">земля: 7, 19, 32, 42, 47, 59, 72, 82</text>
+<text x="170" y="1032" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">свободные входы 1, 2, 84 — на землю</text>
+<text x="170" y="1056" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">TDI и TMS — через 10 кОм на +5 В, TCK — 10 кОм на землю</text>
+<rect x="800" y="130" width="250" height="601" fill="#eef3f9" stroke="#17202a" stroke-width="2.4"/>
+<text x="925.0" y="156" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D2  AS6C4008-55PCN</text>
+<text x="925.0" y="178" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">память 512К×8, DIP32</text>
+<line x1="774" y1="208" x2="800" y2="208" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="214" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">12</text>
+<text x="768" y="214" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA0</text>
+<line x1="774" y1="233" x2="800" y2="233" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="239" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">11</text>
+<text x="768" y="239" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA1</text>
+<line x1="774" y1="258" x2="800" y2="258" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="264" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">10</text>
+<text x="768" y="264" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA2</text>
+<line x1="774" y1="283" x2="800" y2="283" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="289" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">9</text>
+<text x="768" y="289" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA3</text>
+<line x1="774" y1="308" x2="800" y2="308" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="314" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">8</text>
+<text x="768" y="314" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA4</text>
+<line x1="774" y1="333" x2="800" y2="333" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="339" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">7</text>
+<text x="768" y="339" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA5</text>
+<line x1="774" y1="358" x2="800" y2="358" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="364" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">6</text>
+<text x="768" y="364" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RA6</text>
+<line x1="774" y1="408" x2="800" y2="408" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="414" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">5</text>
+<text x="768" y="414" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA0</text>
+<line x1="774" y1="433" x2="800" y2="433" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="439" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">27</text>
+<text x="768" y="439" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA1</text>
+<line x1="774" y1="458" x2="800" y2="458" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="464" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">26</text>
+<text x="768" y="464" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA2</text>
+<line x1="774" y1="483" x2="800" y2="483" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="489" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">23</text>
+<text x="768" y="489" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA3</text>
+<line x1="774" y1="508" x2="800" y2="508" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="514" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">25</text>
+<text x="768" y="514" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA4</text>
+<line x1="774" y1="533" x2="800" y2="533" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="539" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">4</text>
+<text x="768" y="539" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA5</text>
+<line x1="774" y1="558" x2="800" y2="558" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="564" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">28</text>
+<text x="768" y="564" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA6</text>
+<line x1="774" y1="608" x2="800" y2="608" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="614" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">3</text>
+<text x="768" y="614" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">SA14</text>
+<line x1="774" y1="633" x2="800" y2="633" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="639" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">31</text>
+<text x="768" y="639" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">SA15</text>
+<line x1="774" y1="658" x2="800" y2="658" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="664" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">2</text>
+<text x="768" y="664" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">SA16</text>
+<line x1="774" y1="683" x2="800" y2="683" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="689" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">30</text>
+<text x="768" y="689" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">SA17</text>
+<line x1="774" y1="708" x2="800" y2="708" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="714" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">1</text>
+<text x="768" y="714" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">SA18</text>
+<line x1="1050" y1="208" x2="1076" y2="208" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="214" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">13</text>
+<text x="1082" y="214" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD0</text>
+<line x1="1050" y1="233" x2="1076" y2="233" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="239" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">14</text>
+<text x="1082" y="239" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD1</text>
+<line x1="1050" y1="258" x2="1076" y2="258" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="264" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">15</text>
+<text x="1082" y="264" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD2</text>
+<line x1="1050" y1="283" x2="1076" y2="283" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="289" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">17</text>
+<text x="1082" y="289" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD3</text>
+<line x1="1050" y1="308" x2="1076" y2="308" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="314" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">18</text>
+<text x="1082" y="314" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD4</text>
+<line x1="1050" y1="333" x2="1076" y2="333" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="339" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">19</text>
+<text x="1082" y="339" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD5</text>
+<line x1="1050" y1="358" x2="1076" y2="358" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="364" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">20</text>
+<text x="1082" y="364" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD6</text>
+<line x1="1050" y1="383" x2="1076" y2="383" stroke="#0b57c2" stroke-width="2"/>
+<text x="1042" y="389" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">21</text>
+<text x="1082" y="389" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD7</text>
+<line x1="1050" y1="433" x2="1076" y2="433" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="439" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">24</text>
+<text x="1082" y="439" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/MOE</text>
+<line x1="1050" y1="458" x2="1076" y2="458" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="464" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">29</text>
+<text x="1082" y="464" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">/MWE</text>
+<line x1="1050" y1="508" x2="1076" y2="508" stroke="#8a8f98" stroke-width="2"/>
+<text x="1042" y="514" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">22</text>
+<text x="1082" y="514" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<line x1="1050" y1="558" x2="1076" y2="558" stroke="#8a8f98" stroke-width="2"/>
+<text x="1042" y="564" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">32</text>
+<text x="1082" y="564" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">+5В</text>
+<line x1="1050" y1="583" x2="1076" y2="583" stroke="#8a8f98" stroke-width="2"/>
+<text x="1042" y="589" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">16</text>
+<text x="1082" y="589" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<rect x="800" y="771" width="250" height="351" fill="#eef3f9" stroke="#17202a" stroke-width="2.4"/>
+<text x="925.0" y="797" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D3  74AHCT373</text>
+<text x="925.0" y="819" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">регистр строки</text>
+<line x1="774" y1="849" x2="800" y2="849" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="855" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">3</text>
+<text x="768" y="855" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA0</text>
+<line x1="774" y1="874" x2="800" y2="874" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="880" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">4</text>
+<text x="768" y="880" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA1</text>
+<line x1="774" y1="899" x2="800" y2="899" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="905" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">7</text>
+<text x="768" y="905" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA2</text>
+<line x1="774" y1="924" x2="800" y2="924" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="930" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">8</text>
+<text x="768" y="930" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA3</text>
+<line x1="774" y1="949" x2="800" y2="949" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="955" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">13</text>
+<text x="768" y="955" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA4</text>
+<line x1="774" y1="974" x2="800" y2="974" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="980" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">14</text>
+<text x="768" y="980" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA5</text>
+<line x1="774" y1="999" x2="800" y2="999" stroke="#0b57c2" stroke-width="2"/>
+<text x="808" y="1005" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">17</text>
+<text x="768" y="1005" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">VA6</text>
+<line x1="774" y1="1024" x2="800" y2="1024" stroke="#8a8f98" stroke-width="2"/>
+<text x="808" y="1030" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">18</text>
+<text x="768" y="1030" font-size="17" fill="#8a8f98" text-anchor="end" font-weight="bold">GND</text>
+<line x1="774" y1="1074" x2="800" y2="1074" stroke="#17202a" stroke-width="2"/>
+<text x="808" y="1080" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">11</text>
+<text x="768" y="1080" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">ROWLE</text>
+<line x1="774" y1="1099" x2="800" y2="1099" stroke="#8a8f98" stroke-width="2"/>
+<text x="808" y="1105" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">1</text>
+<text x="768" y="1105" font-size="17" fill="#8a8f98" text-anchor="end" font-weight="bold">GND</text>
+<line x1="1050" y1="849" x2="1076" y2="849" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="855" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">2</text>
+<text x="1082" y="855" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA0</text>
+<line x1="1050" y1="874" x2="1076" y2="874" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="880" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">5</text>
+<text x="1082" y="880" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA1</text>
+<line x1="1050" y1="899" x2="1076" y2="899" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="905" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">6</text>
+<text x="1082" y="905" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA2</text>
+<line x1="1050" y1="924" x2="1076" y2="924" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="930" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">9</text>
+<text x="1082" y="930" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA3</text>
+<line x1="1050" y1="949" x2="1076" y2="949" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="955" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">12</text>
+<text x="1082" y="955" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA4</text>
+<line x1="1050" y1="974" x2="1076" y2="974" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="980" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">15</text>
+<text x="1082" y="980" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA5</text>
+<line x1="1050" y1="999" x2="1076" y2="999" stroke="#17202a" stroke-width="2"/>
+<text x="1042" y="1005" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">16</text>
+<text x="1082" y="1005" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">RA6</text>
+<line x1="1050" y1="1049" x2="1076" y2="1049" stroke="#8a8f98" stroke-width="2"/>
+<text x="1042" y="1055" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">20</text>
+<text x="1082" y="1055" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">+5В</text>
+<line x1="1050" y1="1074" x2="1076" y2="1074" stroke="#8a8f98" stroke-width="2"/>
+<text x="1042" y="1080" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">10</text>
+<text x="1082" y="1080" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<rect x="1330" y="130" width="250" height="351" fill="#eef3f9" stroke="#17202a" stroke-width="2.4"/>
+<text x="1455.0" y="156" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D4  74AHCT373</text>
+<text x="1455.0" y="178" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">регистр чтения</text>
+<line x1="1304" y1="208" x2="1330" y2="208" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="214" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">3</text>
+<text x="1298" y="214" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD0</text>
+<line x1="1304" y1="233" x2="1330" y2="233" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="239" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">4</text>
+<text x="1298" y="239" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD1</text>
+<line x1="1304" y1="258" x2="1330" y2="258" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="264" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">7</text>
+<text x="1298" y="264" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD2</text>
+<line x1="1304" y1="283" x2="1330" y2="283" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="289" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">8</text>
+<text x="1298" y="289" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD3</text>
+<line x1="1304" y1="308" x2="1330" y2="308" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="314" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">13</text>
+<text x="1298" y="314" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD4</text>
+<line x1="1304" y1="333" x2="1330" y2="333" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="339" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">14</text>
+<text x="1298" y="339" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD5</text>
+<line x1="1304" y1="358" x2="1330" y2="358" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="364" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">17</text>
+<text x="1298" y="364" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD6</text>
+<line x1="1304" y1="383" x2="1330" y2="383" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="389" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">18</text>
+<text x="1298" y="389" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">MD7</text>
+<line x1="1304" y1="433" x2="1330" y2="433" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="439" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">11</text>
+<text x="1298" y="439" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">RDLE</text>
+<line x1="1304" y1="458" x2="1330" y2="458" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="464" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">1</text>
+<text x="1298" y="464" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">/RDOE</text>
+<line x1="1580" y1="208" x2="1606" y2="208" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="214" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">2</text>
+<text x="1612" y="214" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D0</text>
+<line x1="1580" y1="233" x2="1606" y2="233" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="239" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">5</text>
+<text x="1612" y="239" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D1</text>
+<line x1="1580" y1="258" x2="1606" y2="258" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="264" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">6</text>
+<text x="1612" y="264" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D2</text>
+<line x1="1580" y1="283" x2="1606" y2="283" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="289" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">9</text>
+<text x="1612" y="289" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D3</text>
+<line x1="1580" y1="308" x2="1606" y2="308" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="314" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">12</text>
+<text x="1612" y="314" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D4</text>
+<line x1="1580" y1="333" x2="1606" y2="333" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="339" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">15</text>
+<text x="1612" y="339" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D5</text>
+<line x1="1580" y1="358" x2="1606" y2="358" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="364" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">16</text>
+<text x="1612" y="364" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D6</text>
+<line x1="1580" y1="383" x2="1606" y2="383" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="389" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">19</text>
+<text x="1612" y="389" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D7</text>
+<line x1="1580" y1="433" x2="1606" y2="433" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="439" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">20</text>
+<text x="1612" y="439" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">+5В</text>
+<line x1="1580" y1="458" x2="1606" y2="458" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="464" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">10</text>
+<text x="1612" y="464" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<rect x="1330" y="515" width="250" height="351" fill="#eef3f9" stroke="#17202a" stroke-width="2.4"/>
+<text x="1455.0" y="541" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D5  74AHCT244</text>
+<text x="1455.0" y="563" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">буфер записи</text>
+<line x1="1304" y1="593" x2="1330" y2="593" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="599" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">2</text>
+<text x="1298" y="599" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D0</text>
+<line x1="1304" y1="618" x2="1330" y2="618" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="624" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">4</text>
+<text x="1298" y="624" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D1</text>
+<line x1="1304" y1="643" x2="1330" y2="643" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="649" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">6</text>
+<text x="1298" y="649" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D2</text>
+<line x1="1304" y1="668" x2="1330" y2="668" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="674" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">8</text>
+<text x="1298" y="674" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D3</text>
+<line x1="1304" y1="693" x2="1330" y2="693" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="699" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">11</text>
+<text x="1298" y="699" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D4</text>
+<line x1="1304" y1="718" x2="1330" y2="718" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="724" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">13</text>
+<text x="1298" y="724" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D5</text>
+<line x1="1304" y1="743" x2="1330" y2="743" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="749" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">15</text>
+<text x="1298" y="749" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D6</text>
+<line x1="1304" y1="768" x2="1330" y2="768" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="774" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">17</text>
+<text x="1298" y="774" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D7</text>
+<line x1="1304" y1="818" x2="1330" y2="818" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="824" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">1</text>
+<text x="1298" y="824" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">/WROE</text>
+<line x1="1304" y1="843" x2="1330" y2="843" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="849" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">19</text>
+<text x="1298" y="849" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">/WROE</text>
+<line x1="1580" y1="593" x2="1606" y2="593" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="599" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">18</text>
+<text x="1612" y="599" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD0</text>
+<line x1="1580" y1="618" x2="1606" y2="618" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="624" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">16</text>
+<text x="1612" y="624" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD1</text>
+<line x1="1580" y1="643" x2="1606" y2="643" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="649" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">14</text>
+<text x="1612" y="649" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD2</text>
+<line x1="1580" y1="668" x2="1606" y2="668" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="674" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">12</text>
+<text x="1612" y="674" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD3</text>
+<line x1="1580" y1="693" x2="1606" y2="693" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="699" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">9</text>
+<text x="1612" y="699" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD4</text>
+<line x1="1580" y1="718" x2="1606" y2="718" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="724" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">7</text>
+<text x="1612" y="724" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD5</text>
+<line x1="1580" y1="743" x2="1606" y2="743" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="749" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">5</text>
+<text x="1612" y="749" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD6</text>
+<line x1="1580" y1="768" x2="1606" y2="768" stroke="#0b57c2" stroke-width="2"/>
+<text x="1572" y="774" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">3</text>
+<text x="1612" y="774" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD7</text>
+<line x1="1580" y1="818" x2="1606" y2="818" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="824" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">20</text>
+<text x="1612" y="824" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">+5В</text>
+<line x1="1580" y1="843" x2="1606" y2="843" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="849" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">10</text>
+<text x="1612" y="849" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<rect x="1330" y="900" width="250" height="476" fill="#eef3f9" stroke="#17202a" stroke-width="2.4"/>
+<text x="1455.0" y="926" font-size="20" fill="#17202a" text-anchor="middle" font-weight="bold">D6  AY-3-8912</text>
+<text x="1455.0" y="948" font-size="15" fill="#5b6675" text-anchor="middle" font-weight="normal">панелька DIP28</text>
+<line x1="1304" y1="978" x2="1330" y2="978" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="984" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">28</text>
+<text x="1298" y="984" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D0</text>
+<line x1="1304" y1="1003" x2="1330" y2="1003" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1009" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">27</text>
+<text x="1298" y="1009" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D1</text>
+<line x1="1304" y1="1028" x2="1330" y2="1028" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1034" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">26</text>
+<text x="1298" y="1034" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D2</text>
+<line x1="1304" y1="1053" x2="1330" y2="1053" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1059" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">25</text>
+<text x="1298" y="1059" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D3</text>
+<line x1="1304" y1="1078" x2="1330" y2="1078" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1084" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">24</text>
+<text x="1298" y="1084" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D4</text>
+<line x1="1304" y1="1103" x2="1330" y2="1103" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1109" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">23</text>
+<text x="1298" y="1109" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D5</text>
+<line x1="1304" y1="1128" x2="1330" y2="1128" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1134" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">22</text>
+<text x="1298" y="1134" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D6</text>
+<line x1="1304" y1="1153" x2="1330" y2="1153" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1159" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">21</text>
+<text x="1298" y="1159" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">D7</text>
+<line x1="1304" y1="1203" x2="1330" y2="1203" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="1209" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">18</text>
+<text x="1298" y="1209" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">BDIR</text>
+<line x1="1304" y1="1228" x2="1330" y2="1228" stroke="#17202a" stroke-width="2"/>
+<text x="1338" y="1234" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">20</text>
+<text x="1298" y="1234" font-size="17" fill="#17202a" text-anchor="end" font-weight="bold">BC1</text>
+<line x1="1304" y1="1253" x2="1330" y2="1253" stroke="#8a8f98" stroke-width="2"/>
+<text x="1338" y="1259" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">19</text>
+<text x="1298" y="1259" font-size="17" fill="#8a8f98" text-anchor="end" font-weight="bold">+5В</text>
+<line x1="1304" y1="1278" x2="1330" y2="1278" stroke="#8a8f98" stroke-width="2"/>
+<text x="1338" y="1284" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">17</text>
+<text x="1298" y="1284" font-size="17" fill="#8a8f98" text-anchor="end" font-weight="bold">+5В</text>
+<line x1="1304" y1="1328" x2="1330" y2="1328" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1334" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">15</text>
+<text x="1298" y="1334" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">1.75MHZ</text>
+<line x1="1304" y1="1353" x2="1330" y2="1353" stroke="#0b57c2" stroke-width="2"/>
+<text x="1338" y="1359" font-size="16" fill="#17202a" text-anchor="start" font-weight="normal">16</text>
+<text x="1298" y="1359" font-size="17" fill="#0b57c2" text-anchor="end" font-weight="bold">/RES</text>
+<line x1="1580" y1="978" x2="1606" y2="978" stroke="#17202a" stroke-width="2"/>
+<text x="1572" y="984" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">5</text>
+<text x="1612" y="984" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">AYA</text>
+<line x1="1580" y1="1003" x2="1606" y2="1003" stroke="#17202a" stroke-width="2"/>
+<text x="1572" y="1009" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">4</text>
+<text x="1612" y="1009" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">AYB</text>
+<line x1="1580" y1="1028" x2="1606" y2="1028" stroke="#17202a" stroke-width="2"/>
+<text x="1572" y="1034" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">1</text>
+<text x="1612" y="1034" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">AYC</text>
+<line x1="1580" y1="1078" x2="1606" y2="1078" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="1084" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">3</text>
+<text x="1612" y="1084" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">+5В</text>
+<line x1="1580" y1="1103" x2="1606" y2="1103" stroke="#8a8f98" stroke-width="2"/>
+<text x="1572" y="1109" font-size="16" fill="#17202a" text-anchor="end" font-weight="normal">6</text>
+<text x="1612" y="1109" font-size="17" fill="#8a8f98" text-anchor="start" font-weight="bold">GND</text>
+<rect x="1800" y="130" width="560" height="1226" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+<text x="1818" y="160" font-size="21" fill="#17202a" text-anchor="start" font-weight="bold">Провода на плату «Байта»: 46</text>
+<text x="1818" y="192" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D0</text>
+<text x="1930" y="192" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 14</text>
+<text x="2120" y="192" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="217" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D1</text>
+<text x="1930" y="217" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 15</text>
+<text x="2120" y="217" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="242" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D2</text>
+<text x="1930" y="242" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 12</text>
+<text x="2120" y="242" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="267" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D3</text>
+<text x="1930" y="267" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 8</text>
+<text x="2120" y="267" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="292" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D4</text>
+<text x="1930" y="292" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 7</text>
+<text x="2120" y="292" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="317" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D5</text>
+<text x="1930" y="317" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 9</text>
+<text x="2120" y="317" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="342" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D6</text>
+<text x="1930" y="342" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 10</text>
+<text x="2120" y="342" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="367" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">D7</text>
+<text x="1930" y="367" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 13</text>
+<text x="2120" y="367" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="392" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">A0</text>
+<text x="1930" y="392" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 30</text>
+<text x="2120" y="392" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="417" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">A1</text>
+<text x="1930" y="417" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 31</text>
+<text x="2120" y="417" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="442" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">A14</text>
+<text x="1930" y="442" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 4</text>
+<text x="2120" y="442" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="467" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">A15</text>
+<text x="1930" y="467" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 5</text>
+<text x="2120" y="467" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="492" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/MREQ</text>
+<text x="1930" y="492" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 19</text>
+<text x="2120" y="492" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="517" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/IORQ</text>
+<text x="1930" y="517" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 20</text>
+<text x="2120" y="517" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="542" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/RD</text>
+<text x="1930" y="542" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 21</text>
+<text x="2120" y="542" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="567" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/WR</text>
+<text x="1930" y="567" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 22</text>
+<text x="2120" y="567" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="592" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/RES</text>
+<text x="1930" y="592" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 26</text>
+<text x="2120" y="592" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="617" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/RFSH</text>
+<text x="1930" y="617" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Z80 (DD42) выв. 28</text>
+<text x="2120" y="617" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="642" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">14MHZ</text>
+<text x="1930" y="642" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD2 выв. 2</text>
+<text x="2120" y="642" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="667" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">3.5MHZ</text>
+<text x="1930" y="667" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD2 выв. 13</text>
+<text x="2120" y="667" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="692" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">1.75MHZ</text>
+<text x="1930" y="692" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD2 выв. 12</text>
+<text x="2120" y="692" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="717" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">OLDBLK</text>
+<text x="1930" y="717" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD26 выв. 6</text>
+<text x="2120" y="717" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="742" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA0</text>
+<text x="1930" y="742" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 5</text>
+<text x="2120" y="742" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="767" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA1</text>
+<text x="1930" y="767" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 7</text>
+<text x="2120" y="767" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="792" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA2</text>
+<text x="1930" y="792" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 6</text>
+<text x="2120" y="792" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="817" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA3</text>
+<text x="1930" y="817" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 12</text>
+<text x="2120" y="817" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="842" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA4</text>
+<text x="1930" y="842" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 11</text>
+<text x="2120" y="842" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="867" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA5</text>
+<text x="1930" y="867" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 10</text>
+<text x="2120" y="867" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="892" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">VA6</text>
+<text x="1930" y="892" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 13</text>
+<text x="2120" y="892" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="917" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD0</text>
+<text x="1930" y="917" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD43 выв. 14</text>
+<text x="2120" y="917" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="942" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD1</text>
+<text x="1930" y="942" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD44 выв. 14</text>
+<text x="2120" y="942" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="967" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD2</text>
+<text x="1930" y="967" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD45 выв. 14</text>
+<text x="2120" y="967" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="992" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD3</text>
+<text x="1930" y="992" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD46 выв. 14</text>
+<text x="2120" y="992" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="1017" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD4</text>
+<text x="1930" y="1017" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD47 выв. 14</text>
+<text x="2120" y="1017" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="1042" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD5</text>
+<text x="1930" y="1042" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD48 выв. 14</text>
+<text x="2120" y="1042" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="1067" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD6</text>
+<text x="1930" y="1067" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD49 выв. 14</text>
+<text x="2120" y="1067" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="1092" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">MD7</text>
+<text x="1930" y="1092" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD50 выв. 14</text>
+<text x="2120" y="1092" font-size="15" fill="#17202a" text-anchor="start" font-weight="normal"></text>
+<text x="1818" y="1117" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL20</text>
+<text x="1930" y="1117" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD22 выв. 10</text>
+<text x="2120" y="1117" font-size="15" fill="#0b57c2" text-anchor="start" font-weight="normal">поднять, провод в отверстие</text>
+<text x="1818" y="1142" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL47</text>
+<text x="1930" y="1142" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD14 выв. 11</text>
+<text x="2120" y="1142" font-size="15" fill="#0b57c2" text-anchor="start" font-weight="normal">поднять, провод в отверстие</text>
+<text x="1818" y="1167" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">SEL24</text>
+<text x="1930" y="1167" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD23 выв. 2</text>
+<text x="2120" y="1167" font-size="15" fill="#0b57c2" text-anchor="start" font-weight="normal">поднять, провод в отверстие</text>
+<text x="1818" y="1192" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">LPIX</text>
+<text x="1930" y="1192" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD23 выв. 3</text>
+<text x="2120" y="1192" font-size="15" fill="#0b57c2" text-anchor="start" font-weight="normal">поднять, провод в отверстие</text>
+<text x="1818" y="1217" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">LATTR</text>
+<text x="1930" y="1217" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD27 выв. 11</text>
+<text x="2120" y="1217" font-size="15" fill="#c8102e" text-anchor="start" font-weight="normal">поднять, провод к ножке</text>
+<text x="1818" y="1242" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">BLK</text>
+<text x="1930" y="1242" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD26 выв. 9</text>
+<text x="2120" y="1242" font-size="15" fill="#c8102e" text-anchor="start" font-weight="normal">поднять, провод к ножке</text>
+<text x="1818" y="1267" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">/COMPAT</text>
+<text x="1930" y="1267" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD29 выв. 13</text>
+<text x="2120" y="1267" font-size="15" fill="#c8102e" text-anchor="start" font-weight="normal">поднять, провод к ножке</text>
+<text x="1818" y="1292" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">ROM14</text>
+<text x="1930" y="1292" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD72 выв. 27</text>
+<text x="2120" y="1292" font-size="15" fill="#c8102e" text-anchor="start" font-weight="normal">поднять, провод к ножке</text>
+<text x="1818" y="1317" font-size="17" fill="#0b57c2" text-anchor="start" font-weight="bold">ROM15</text>
+<text x="1930" y="1317" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">DD72 выв. 1</text>
+<text x="2120" y="1317" font-size="15" fill="#c8102e" text-anchor="start" font-weight="normal">поднять, провод к ножке</text>
+<rect x="60" y="1416" width="830" height="330" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+<text x="84" y="1450" font-size="21" fill="#17202a" text-anchor="start" font-weight="bold">Звук AY (номиналы предварительные, на слух не проверены)</text>
+<text x="84" y="1486" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">AYA, AYB, AYC — каждый через 1 кОм на землю.</text>
+<text x="84" y="1516" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Встроенный усилитель: AYA, AYB, AYC — каждый через 8,2 кОм в цепь FX0</text>
+<text x="84" y="1546" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">(левый вывод R65 на плате «Байта»), как заводской ВИ53 через R46–R48.</text>
+<text x="84" y="1576" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Стерео ACB, отдельный разъём:</text>
+<text x="84" y="1606" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">    левый:  AYA через 4,7 кОм, AYC через 10 кОм, общий конденсатор 10 мкФ</text>
+<text x="84" y="1636" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">    правый: AYB через 4,7 кОм, AYC через 10 кОм, общий конденсатор 10 мкФ</text>
+<text x="84" y="1666" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Звуковые провода — в экране, отдельно от шин.</text>
+<text x="84" y="1696" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Выводы D6 7–14 (порт) и 2 (TEST) не подключать.</text>
+<rect x="920" y="1416" width="830" height="330" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+<text x="944" y="1450" font-size="21" fill="#17202a" text-anchor="start" font-weight="bold">Тумблеры и питание</text>
+<text x="944" y="1486" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">PENT: 1 кОм на +5 В; тумблер на землю = «Байт», разомкнут = «Пентагон».</text>
+<text x="944" y="1516" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">    Кадр «Пентагона» даёт вторая РТ5 у DD11, как в docs/PENTAGON_CPLD.png;</text>
+<text x="944" y="1546" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">    её выв. 19 соединить с цепью PENT.</text>
+<text x="944" y="1576" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">M128: 1 кОм на +5 В; тумблер на землю = 48К, разомкнут = 128К.</text>
+<text x="944" y="1606" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">Переключать только при нажатом СБРОС.</text>
+<text x="944" y="1636" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">0,1 мкФ у каждой микросхемы и у каждого вывода +5 В ПЛИС, 47 мкФ на плату.</text>
+<text x="944" y="1666" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">Рядом с проводами 14 МГц, 3,5 МГц, SEL47, LATTR, LPIX — провод земли.</text>
+<text x="944" y="1696" font-size="17" fill="#17202a" text-anchor="start" font-weight="normal">В 14MHZ, SEL47, LATTR, LPIX — по 33 Ом на плате (или перемычки). Провода короче.</text>
+<rect x="60" y="1776" width="2300" height="270" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+<text x="84" y="1810" font-size="21" fill="#17202a" text-anchor="start" font-weight="bold">Переделки на самой плате «Байта», без проводов к новой плате</text>
+<text x="84" y="1842" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD38 выв. 3</text>
+<text x="300" y="1842" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">поднять; ножку соединить с DD3 выв. 14</text>
+<text x="900" y="1842" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">адрес A0 экрана</text>
+<text x="84" y="1872" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD18 выв. 8</text>
+<text x="300" y="1872" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">поднять; в отверстие +5 В</text>
+<text x="900" y="1872" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">отключает DD43–DD50</text>
+<text x="84" y="1902" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD15 выв. 8</text>
+<text x="300" y="1902" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">поднять; в отверстие +5 В</text>
+<text x="900" y="1902" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">отключает DD51–DD54, DD57–DD60</text>
+<text x="84" y="1932" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD18 выв. 1</text>
+<text x="300" y="1932" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">поднять; ножку на +5 В</text>
+<text x="900" y="1932" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">DD34, DD35 не выдают старую память</text>
+<text x="84" y="1962" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD72</text>
+<text x="300" y="1962" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">поставить 27C512, выв. 1 и 27 отогнуты</text>
+<text x="900" y="1962" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">ПЗУ 128 и ПЗУ «Байта»</text>
+<text x="84" y="1992" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">DD73</text>
+<text x="300" y="1992" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">снять или оставить</text>
+<text x="900" y="1992" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">не выбирается</text>
+<text x="84" y="2022" font-size="17" fill="#17202a" text-anchor="start" font-weight="bold">K4, K5, K6</text>
+<text x="300" y="2022" font-size="17" fill="#c8102e" text-anchor="start" font-weight="normal">K4–K5 снять, K5–K6 поставить</text>
+<text x="900" y="2022" font-size="17" fill="#39434f" text-anchor="start" font-weight="normal">одно ПЗУ на месте DD72</text></svg>

@@ -1,0 +1,664 @@
+Fitter report for byte_ext128_atf
+Tue Dec 22 01:39:07 2026
+Quartus II 64-Bit Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. Fitter Summary
+  3. Fitter Settings
+  4. Parallel Compilation
+  5. Pin-Out File
+  6. Fitter Resource Usage Summary
+  7. Input Pins
+  8. Output Pins
+  9. Bidir Pins
+ 10. All Package Pins
+ 11. I/O Standard
+ 12. Dedicated Inputs I/O
+ 13. Output Pin Default Load For Reported TCO
+ 14. Fitter Resource Utilization by Entity
+ 15. Control Signals
+ 16. Global & Other Fast Signals
+ 17. Non-Global High Fan-Out Signals
+ 18. Other Routing Usage Summary
+ 19. LAB External Interconnect
+ 20. LAB Macrocells
+ 21. Logic Cell Interconnection
+ 22. Fitter Device Options
+ 23. Fitter Messages
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 1991-2013 Altera Corporation
+Your use of Altera Corporation's design tools, logic functions 
+and other software and tools, and its AMPP partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Altera Program License 
+Subscription Agreement, Altera MegaCore Function License 
+Agreement, or other applicable license agreement, including, 
+without limitation, that your use is for the sole purpose of 
+programming logic devices manufactured by Altera and sold by 
+Altera or its authorized distributors.  Please refer to the 
+applicable agreement for further details.
+
+
+
++-----------------------------------------------------------------------------+
+; Fitter Summary                                                              ;
++---------------------------+-------------------------------------------------+
+; Fitter Status             ; Successful - Tue Dec 22 01:39:07 2026           ;
+; Quartus II 64-Bit Version ; 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition ;
+; Revision Name             ; byte_ext128_atf                                 ;
+; Top-level Entity Name     ; byte_ext128                                     ;
+; Family                    ; MAX7000AE                                       ;
+; Device                    ; EPM7128AELC84-10                                ;
+; Timing Models             ; Final                                           ;
+; Total macrocells          ; 76 / 128 ( 59 % )                               ;
+; Total pins                ; 66 / 68 ( 97 % )                                ;
++---------------------------+-------------------------------------------------+
+
+
++---------------------------------------------------------------------------------------------------------------+
+; Fitter Settings                                                                                               ;
++----------------------------------------------------------------------------+------------------+---------------+
+; Option                                                                     ; Setting          ; Default Value ;
++----------------------------------------------------------------------------+------------------+---------------+
+; Device                                                                     ; EPM7128AELC84-10 ;               ;
+; Use smart compilation                                                      ; Off              ; Off           ;
+; Enable parallel Assembler and TimeQuest Timing Analyzer during compilation ; On               ; On            ;
+; Enable compact report table                                                ; Off              ; Off           ;
+; Optimize Multi-Corner Timing                                               ; Off              ; Off           ;
+; Optimize Timing for ECOs                                                   ; Off              ; Off           ;
+; Regenerate full fit report during ECO compiles                             ; Off              ; Off           ;
+; Optimize IOC Register Placement for Timing                                 ; Normal           ; Normal        ;
+; Fitter Initial Placement Seed                                              ; 1                ; 1             ;
+; Slow Slew Rate                                                             ; Off              ; Off           ;
+; Fitter Effort                                                              ; Auto Fit         ; Auto Fit      ;
+; Force Fitter to Avoid Periphery Placement Warnings                         ; Off              ; Off           ;
++----------------------------------------------------------------------------+------------------+---------------+
+
+
+Parallel compilation was disabled, but you have multiple processors available. Enable parallel compilation to reduce compilation time.
++-------------------------------------+
+; Parallel Compilation                ;
++----------------------------+--------+
+; Processors                 ; Number ;
++----------------------------+--------+
+; Number detected on machine ; 20     ;
+; Maximum allowed            ; 1      ;
++----------------------------+--------+
+
+
++--------------+
+; Pin-Out File ;
++--------------+
+The pin-out file can be found in G:/byte_ext128/final/a/byte_ext128_atf.pin.
+
+
++--------------------------------------------------+
+; Fitter Resource Usage Summary                    ;
++------------------------------+-------------------+
+; Resource                     ; Usage             ;
++------------------------------+-------------------+
+; Logic cells                  ; 76 / 128 ( 59 % ) ;
+; Registers                    ; 34 / 128 ( 27 % ) ;
+; Number of pterms used        ; 139               ;
+; I/O pins                     ; 66 / 68 ( 97 % )  ;
+;     -- Clock pins            ; 2 / 2 ( 100 % )   ;
+;     -- Dedicated input pins  ; 2 / 2 ( 100 % )   ;
+;                              ;                   ;
+; Global signals               ; 1                 ;
+; Shareable expanders          ; 0 / 128 ( 0 % )   ;
+; Parallel expanders           ; 0 / 120 ( 0 % )   ;
+; Cells using turbo bit        ; 76 / 128 ( 59 % ) ;
+; Maximum fan-out              ; 34                ;
+; Highest non-global fan-out   ; 23                ;
+; Total fan-out                ; 321               ;
+; Average fan-out              ; 2.26              ;
++------------------------------+-------------------+
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Input Pins                                                                                                                                                    ;
++---------+-------+----------+-----+-----------------------+--------------------+--------+----------------+---------------+--------------+----------------------+
+; Name    ; Pin # ; I/O Bank ; LAB ; Combinational Fan-Out ; Registered Fan-Out ; Global ; Input Register ; Power Up High ; I/O Standard ; Location assigned by ;
++---------+-------+----------+-----+-----------------------+--------------------+--------+----------------+---------------+--------------+----------------------+
+; a0      ; 12    ; --       ; 1   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; a1      ; 15    ; --       ; 2   ; 3                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; a14     ; 16    ; --       ; 2   ; 6                     ; 0                  ; no     ; no             ; yes           ; 3.3-V LVTTL  ; User                 ;
+; a15     ; 17    ; --       ; 2   ; 8                     ; 0                  ; no     ; no             ; yes           ; 3.3-V LVTTL  ; User                 ;
+; c0      ; 4     ; --       ; 1   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; clk14   ; 83    ; --       ; --  ; 34                    ; 0                  ; yes    ; no             ; yes           ; 3.3-V LVTTL  ; User                 ;
+; m128    ; 2     ; --       ; --  ; 9                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; n_iorq  ; 8     ; --       ; 1   ; 3                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; n_mreq  ; 6     ; --       ; 1   ; 3                     ; 0                  ; no     ; no             ; yes           ; 3.3-V LVTTL  ; User                 ;
+; n_rd    ; 9     ; --       ; 1   ; 3                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; n_res   ; 1     ; --       ; --  ; 7                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; n_rfsh  ; 11    ; --       ; 1   ; 1                     ; 0                  ; no     ; no             ; yes           ; 3.3-V LVTTL  ; User                 ;
+; n_wr    ; 10    ; --       ; 1   ; 3                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; old_blk ; 81    ; --       ; 8   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; pent    ; 84    ; --       ; --  ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va0     ; 69    ; --       ; 7   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va1     ; 44    ; --       ; 5   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va2     ; 45    ; --       ; 5   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va3     ; 48    ; --       ; 5   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va4     ; 46    ; --       ; 5   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va5     ; 70    ; --       ; 7   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
+; va6     ; 41    ; --       ; 4   ; 1                     ; 0                  ; no     ; no             ; no            ; 3.3-V LVTTL  ; User                 ;
++---------+-------+----------+-----+-----------------------+--------------------+--------+----------------+---------------+--------------+----------------------+
+
+
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Output Pins                                                                                                                                                                                                  ;
++----------+-------+----------+-----+-----------------+---------------+----------------+------------+---------------+--------------+----------------------+-------+----------------------+---------------------+
+; Name     ; Pin # ; I/O Bank ; LAB ; Output Register ; Power Up High ; Slow Slew Rate ; Open Drain ; TRI Primitive ; I/O Standard ; Location assigned by ; Load  ; Output Enable Source ; Output Enable Group ;
++----------+-------+----------+-----+-----------------+---------------+----------------+------------+---------------+--------------+----------------------+-------+----------------------+---------------------+
+; bc1      ; 30    ; --       ; 3   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; bdir     ; 29    ; --       ; 3   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; blk      ; 39    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; lat_attr ; 36    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; lat_pix  ; 37    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ma14     ; 73    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ma15     ; 76    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ma16     ; 74    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ma17     ; 75    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; n_compat ; 80    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; n_moe    ; 49    ; --       ; 5   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; n_mwe    ; 40    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra0      ; 60    ; --       ; 6   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra1      ; 61    ; --       ; 6   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra2      ; 63    ; --       ; 7   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra3      ; 64    ; --       ; 7   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra4      ; 65    ; --       ; 7   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra5      ; 67    ; --       ; 7   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; ra6      ; 68    ; --       ; 7   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; rom14    ; 77    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; rom15    ; 79    ; --       ; 8   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; sel20    ; 33    ; --       ; 4   ; no              ; yes           ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; sel24    ; 35    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
+; sel47    ; 34    ; --       ; 4   ; no              ; no            ; no             ; no         ; no            ; 3.3-V LVTTL  ; User                 ; 10 pF ; -                    ; -                   ;
++----------+-------+----------+-----+-----------------+---------------+----------------+------------+---------------+--------------+----------------------+-------+----------------------+---------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Bidir Pins                                                                                                                                                                                                                                                      ;
++------+-------+----------+-----+-----------------------+--------------------+--------+----------------+-----------------+---------------+----------------+------------+--------------+----------------------+-------+----------------------+---------------------+
+; Name ; Pin # ; I/O Bank ; LAB ; Combinational Fan-Out ; Registered Fan-Out ; Global ; Input Register ; Output Register ; Power Up High ; Slow Slew Rate ; Open Drain ; I/O Standard ; Location assigned by ; Load  ; Output Enable Source ; Output Enable Group ;
++------+-------+----------+-----+-----------------------+--------------------+--------+----------------+-----------------+---------------+----------------+------------+--------------+----------------------+-------+----------------------+---------------------+
+; d0   ; 18    ; --       ; 2   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d1   ; 20    ; --       ; 2   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d2   ; 21    ; --       ; 2   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d3   ; 22    ; --       ; 2   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d4   ; 24    ; --       ; 3   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d5   ; 25    ; --       ; 3   ; 2                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d6   ; 27    ; --       ; 3   ; 1                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; d7   ; 28    ; --       ; 3   ; 1                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; u_oe~3               ; -                   ;
+; md0  ; 58    ; --       ; 6   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md1  ; 57    ; --       ; 6   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md2  ; 56    ; --       ; 6   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md3  ; 55    ; --       ; 6   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md4  ; 54    ; --       ; 6   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md5  ; 52    ; --       ; 5   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md6  ; 51    ; --       ; 5   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
+; md7  ; 50    ; --       ; 5   ; 3                     ; 0                  ; no     ; no             ; no              ; no            ; no             ; no         ; 3.3-V LVTTL  ; User                 ; 10 pF ; wroe~5               ; -                   ;
++------+-------+----------+-----+-----------------------+--------------------+--------+----------------+-----------------+---------------+----------------+------------+--------------+----------------------+-------+----------------------+---------------------+
+
+
++-------------------------------------------------------------------------------------------------------+
+; All Package Pins                                                                                      ;
++----------+------------+----------+----------------+--------+--------------+---------+-----------------+
+; Location ; Pad Number ; I/O Bank ; Pin Name/Usage ; Dir.   ; I/O Standard ; Voltage ; User Assignment ;
++----------+------------+----------+----------------+--------+--------------+---------+-----------------+
+; 1        ; 0          ; --       ; n_res          ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 2        ; 1          ; --       ; m128           ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 3        ; 2          ; --       ; VCCINT         ; power  ;              ; 3.3V    ;                 ;
+; 4        ; 3          ; --       ; c0             ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 5        ; 4          ; --       ; GND*           ;        ;              ;         ;                 ;
+; 6        ; 5          ; --       ; n_mreq         ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 7        ; 6          ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 8        ; 7          ; --       ; n_iorq         ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 9        ; 8          ; --       ; n_rd           ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 10       ; 9          ; --       ; n_wr           ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 11       ; 10         ; --       ; n_rfsh         ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 12       ; 11         ; --       ; a0             ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 13       ; 12         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 14       ; 13         ; --       ; TDI            ; input  ; 3.3-V LVTTL  ;         ; N               ;
+; 15       ; 14         ; --       ; a1             ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 16       ; 15         ; --       ; a14            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 17       ; 16         ; --       ; a15            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 18       ; 17         ; --       ; d0             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 19       ; 18         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 20       ; 19         ; --       ; d1             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 21       ; 20         ; --       ; d2             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 22       ; 21         ; --       ; d3             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 23       ; 22         ; --       ; TMS            ; input  ; 3.3-V LVTTL  ;         ; N               ;
+; 24       ; 23         ; --       ; d4             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 25       ; 24         ; --       ; d5             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 26       ; 25         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 27       ; 26         ; --       ; d6             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 28       ; 27         ; --       ; d7             ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 29       ; 28         ; --       ; bdir           ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 30       ; 29         ; --       ; bc1            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 31       ; 30         ; --       ; GND*           ;        ;              ;         ;                 ;
+; 32       ; 31         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 33       ; 32         ; --       ; sel20          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 34       ; 33         ; --       ; sel47          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 35       ; 34         ; --       ; sel24          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 36       ; 35         ; --       ; lat_attr       ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 37       ; 36         ; --       ; lat_pix        ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 38       ; 37         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 39       ; 38         ; --       ; blk            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 40       ; 39         ; --       ; n_mwe          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 41       ; 40         ; --       ; va6            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 42       ; 41         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 43       ; 42         ; --       ; VCCINT         ; power  ;              ; 3.3V    ;                 ;
+; 44       ; 43         ; --       ; va1            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 45       ; 44         ; --       ; va2            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 46       ; 45         ; --       ; va4            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 47       ; 46         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 48       ; 47         ; --       ; va3            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 49       ; 48         ; --       ; n_moe          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 50       ; 49         ; --       ; md7            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 51       ; 50         ; --       ; md6            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 52       ; 51         ; --       ; md5            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 53       ; 52         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 54       ; 53         ; --       ; md4            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 55       ; 54         ; --       ; md3            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 56       ; 55         ; --       ; md2            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 57       ; 56         ; --       ; md1            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 58       ; 57         ; --       ; md0            ; bidir  ; 3.3-V LVTTL  ;         ; Y               ;
+; 59       ; 58         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 60       ; 59         ; --       ; ra0            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 61       ; 60         ; --       ; ra1            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 62       ; 61         ; --       ; TCK            ; input  ; 3.3-V LVTTL  ;         ; N               ;
+; 63       ; 62         ; --       ; ra2            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 64       ; 63         ; --       ; ra3            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 65       ; 64         ; --       ; ra4            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 66       ; 65         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 67       ; 66         ; --       ; ra5            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 68       ; 67         ; --       ; ra6            ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 69       ; 68         ; --       ; va0            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 70       ; 69         ; --       ; va5            ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 71       ; 70         ; --       ; TDO            ; output ; 3.3-V LVTTL  ;         ; N               ;
+; 72       ; 71         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 73       ; 72         ; --       ; ma14           ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 74       ; 73         ; --       ; ma16           ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 75       ; 74         ; --       ; ma17           ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 76       ; 75         ; --       ; ma15           ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 77       ; 76         ; --       ; rom14          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 78       ; 77         ; --       ; VCCIO          ; power  ;              ; 3.3V    ;                 ;
+; 79       ; 78         ; --       ; rom15          ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 80       ; 79         ; --       ; n_compat       ; output ; 3.3-V LVTTL  ;         ; Y               ;
+; 81       ; 80         ; --       ; old_blk        ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 82       ; 81         ; --       ; GND            ; gnd    ;              ;         ;                 ;
+; 83       ; 82         ; --       ; clk14          ; input  ; 3.3-V LVTTL  ;         ; Y               ;
+; 84       ; 83         ; --       ; pent           ; input  ; 3.3-V LVTTL  ;         ; Y               ;
++----------+------------+----------+----------------+--------+--------------+---------+-----------------+
+Note: Pin directions (input, output or bidir) are based on device operating in user mode.
+
+
++--------------------------------------------------------------------------------------------------+
+; I/O Standard                                                                                     ;
++--------------+------------+----------------------+-------------------+-------------------+-------+
+; I/O Standard ; Input Vref ; Dedicated Input Pins ; Pins in I/O Bank1 ; Pins in I/O Bank2 ; Total ;
++--------------+------------+----------------------+-------------------+-------------------+-------+
+; 3.3-V LVTTL  ; -          ; 4                    ; 0                 ; 0                 ; 4     ;
++--------------+------------+----------------------+-------------------+-------------------+-------+
+
+
++---------------------------------------------------------------------+
+; Dedicated Inputs I/O                                                ;
++-------+-------+-------+-------+--------------+------------+---------+
+; Name  ; Pin # ; Type  ; VCCIO ; I/O Standard ; Input Vref ; Current ;
++-------+-------+-------+-------+--------------+------------+---------+
+; clk14 ; 83    ; Input ; --    ; 3.3-V LVTTL  ; -          ; 0 mA    ;
+; m128  ; 2     ; Input ; --    ; 3.3-V LVTTL  ; -          ; 0 mA    ;
+; n_res ; 1     ; Input ; --    ; 3.3-V LVTTL  ; -          ; 0 mA    ;
+; pent  ; 84    ; Input ; --    ; 3.3-V LVTTL  ; -          ; 0 mA    ;
++-------+-------+-------+-------+--------------+------------+---------+
+
+
++-----------------------------------------------+
+; Output Pin Default Load For Reported TCO      ;
++--------------+-------+------------------------+
+; I/O Standard ; Load  ; Termination Resistance ;
++--------------+-------+------------------------+
+; 3.3-V LVTTL  ; 10 pF ; Not Available          ;
+; 3.3-V LVCMOS ; 10 pF ; Not Available          ;
+; 3.3-V PCI    ; 10 pF ; 25 Ohm (Parallel)      ;
+; 2.5 V        ; 10 pF ; Not Available          ;
++--------------+-------+------------------------+
+Note: User assignments will override these defaults. The user specified values are listed in the Output Pins and Bidir Pins tables.
+
+
++-------------------------------------------------------------------------------------+
+; Fitter Resource Utilization by Entity                                               ;
++----------------------------+------------+------+---------------------+--------------+
+; Compilation Hierarchy Node ; Macrocells ; Pins ; Full Hierarchy Name ; Library Name ;
++----------------------------+------------+------+---------------------+--------------+
+; |byte_ext128               ; 76         ; 66   ; |byte_ext128        ; work         ;
++----------------------------+------------+------+---------------------+--------------+
+
+
++----------------------------------------------------------------------------------------------+
+; Control Signals                                                                              ;
++-------+----------+---------+--------------+--------+----------------------+------------------+
+; Name  ; Location ; Fan-Out ; Usage        ; Global ; Global Resource Used ; Global Line Name ;
++-------+----------+---------+--------------+--------+----------------------+------------------+
+; clk14 ; PIN_83   ; 34      ; Clock        ; yes    ; On                   ; --               ;
+; p0    ; LC62     ; 23      ; Clock enable ; no     ; --                   ; --               ;
+; p1    ; LC47     ; 15      ; Clock enable ; no     ; --                   ; --               ;
+; rsel  ; LC55     ; 16      ; Clock enable ; no     ; --                   ; --               ;
+; s2    ; LC34     ; 4       ; Clock enable ; no     ; --                   ; --               ;
++-------+----------+---------+--------------+--------+----------------------+------------------+
+
+
++----------------------------------------------------------------------+
+; Global & Other Fast Signals                                          ;
++-------+----------+---------+----------------------+------------------+
+; Name  ; Location ; Fan-Out ; Global Resource Used ; Global Line Name ;
++-------+----------+---------+----------------------+------------------+
+; clk14 ; PIN_83   ; 34      ; On                   ; --               ;
++-------+----------+---------+----------------------+------------------+
+
+
++---------------------------------+
+; Non-Global High Fan-Out Signals ;
++------------+--------------------+
+; Name       ; Fan-Out            ;
++------------+--------------------+
+; p0         ; 23                 ;
+; rsel       ; 16                 ;
+; p1         ; 15                 ;
+; cpu        ; 13                 ;
+; m128       ; 9                  ;
+; wroe~5     ; 8                  ;
+; u_oe~3     ; 8                  ;
+; a15        ; 8                  ;
+; n_res      ; 7                  ;
+; w1         ; 7                  ;
+; a14        ; 6                  ;
+; pg5        ; 6                  ;
+; w2         ; 6                  ;
+; wrc        ; 4                  ;
+; s2         ; 4                  ;
+; md7~0      ; 3                  ;
+; md6~0      ; 3                  ;
+; md5~0      ; 3                  ;
+; md4~0      ; 3                  ;
+; md3~0      ; 3                  ;
+; md2~0      ; 3                  ;
+; md1~0      ; 3                  ;
+; md0~0      ; 3                  ;
+; a1         ; 3                  ;
+; n_wr       ; 3                  ;
+; n_rd       ; 3                  ;
+; n_iorq     ; 3                  ;
+; n_mreq     ; 3                  ;
+; tg         ; 3                  ;
+; d5~0       ; 2                  ;
+; d4~0       ; 2                  ;
+; d3~0       ; 2                  ;
+; d2~0       ; 2                  ;
+; d1~0       ; 2                  ;
+; d0~0       ; 2                  ;
+; pg4        ; 2                  ;
+; pg3        ; 2                  ;
+; pg2        ; 2                  ;
+; pg1        ; 2                  ;
+; pg0        ; 2                  ;
+; q7         ; 2                  ;
+; q6         ; 2                  ;
+; q5         ; 2                  ;
+; q4         ; 2                  ;
+; q3         ; 2                  ;
+; q2         ; 2                  ;
+; q1         ; 2                  ;
+; q0         ; 2                  ;
+; h          ; 2                  ;
+; served     ; 2                  ;
+; d7~0       ; 1                  ;
+; d6~0       ; 1                  ;
+; va6        ; 1                  ;
+; va5        ; 1                  ;
+; va4        ; 1                  ;
+; va3        ; 1                  ;
+; va2        ; 1                  ;
+; va1        ; 1                  ;
+; va0        ; 1                  ;
+; pent       ; 1                  ;
+; old_blk    ; 1                  ;
+; a0         ; 1                  ;
+; n_rfsh     ; 1                  ;
+; c0         ; 1                  ;
+; ~GND~0     ; 1                  ;
+; ma16~5     ; 1                  ;
+; ma15~7     ; 1                  ;
+; ma14~5     ; 1                  ;
+; rom14~2    ; 1                  ;
+; d7~10      ; 1                  ;
+; d6~10      ; 1                  ;
+; u_g7       ; 1                  ;
+; u_g6       ; 1                  ;
+; u_g5       ; 1                  ;
+; u_g4       ; 1                  ;
+; u_g3       ; 1                  ;
+; u_g2       ; 1                  ;
+; u_g1       ; 1                  ;
+; u_g0       ; 1                  ;
+; lat_pix~3  ; 1                  ;
+; lat_attr~5 ; 1                  ;
+; wroe       ; 1                  ;
+; n_mwe~3    ; 1                  ;
+; n_moe~3    ; 1                  ;
+; r6         ; 1                  ;
+; r5         ; 1                  ;
+; r4         ; 1                  ;
+; r3         ; 1                  ;
+; r2         ; 1                  ;
+; r1         ; 1                  ;
+; r0         ; 1                  ;
+; row~10     ; 1                  ;
+; u_oe       ; 1                  ;
+; bdir~2     ; 1                  ;
+; bc1~4      ; 1                  ;
+; s1         ; 1                  ;
+; m128~1     ; 1                  ;
+; n_compat~2 ; 1                  ;
+; blk~1      ; 1                  ;
+; d7~6       ; 1                  ;
+; d6~6       ; 1                  ;
+; d5~10      ; 1                  ;
+; d4~10      ; 1                  ;
+; d3~10      ; 1                  ;
+; d2~10      ; 1                  ;
+; d1~10      ; 1                  ;
+; d0~10      ; 1                  ;
+; d5~8       ; 1                  ;
+; d4~8       ; 1                  ;
+; d3~8       ; 1                  ;
+; d2~8       ; 1                  ;
+; d1~8       ; 1                  ;
+; d0~8       ; 1                  ;
++------------+--------------------+
+
+
++--------------------------------------------------+
+; Other Routing Usage Summary                      ;
++-----------------------------+--------------------+
+; Other Routing Resource Type ; Usage              ;
++-----------------------------+--------------------+
+; Output enables              ; 2 / 6 ( 33 % )     ;
+; PIA buffers                 ; 102 / 288 ( 35 % ) ;
+; PIAs                        ; 110 / 288 ( 38 % ) ;
++-----------------------------+--------------------+
+
+
++-----------------------------------------------------------------------------+
+; LAB External Interconnect                                                   ;
++-----------------------------------------------+-----------------------------+
+; LAB External Interconnects  (Average = 13.75) ; Number of LABs  (Total = 8) ;
++-----------------------------------------------+-----------------------------+
+; 0 - 1                                         ; 1                           ;
+; 2 - 3                                         ; 0                           ;
+; 4 - 5                                         ; 0                           ;
+; 6 - 7                                         ; 0                           ;
+; 8 - 9                                         ; 1                           ;
+; 10 - 11                                       ; 0                           ;
+; 12 - 13                                       ; 2                           ;
+; 14 - 15                                       ; 2                           ;
+; 16 - 17                                       ; 0                           ;
+; 18 - 19                                       ; 0                           ;
+; 20 - 21                                       ; 1                           ;
+; 22 - 23                                       ; 0                           ;
+; 24 - 25                                       ; 0                           ;
+; 26 - 27                                       ; 1                           ;
++-----------------------------------------------+-----------------------------+
+
+
++----------------------------------------------------------------------+
+; LAB Macrocells                                                       ;
++----------------------------------------+-----------------------------+
+; Number of Macrocells  (Average = 9.50) ; Number of LABs  (Total = 8) ;
++----------------------------------------+-----------------------------+
+; 0                                      ; 0                           ;
+; 1                                      ; 1                           ;
+; 2                                      ; 0                           ;
+; 3                                      ; 0                           ;
+; 4                                      ; 0                           ;
+; 5                                      ; 0                           ;
+; 6                                      ; 0                           ;
+; 7                                      ; 1                           ;
+; 8                                      ; 1                           ;
+; 9                                      ; 1                           ;
+; 10                                     ; 1                           ;
+; 11                                     ; 1                           ;
+; 12                                     ; 0                           ;
+; 13                                     ; 0                           ;
+; 14                                     ; 0                           ;
+; 15                                     ; 2                           ;
++----------------------------------------+-----------------------------+
+
+
++----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Logic Cell Interconnection                                                                                                                                                             ;
++-----+------------+------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+; LAB ; Logic Cell ; Input                                                ; Output                                                                                                       ;
++-----+------------+------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+;  A  ; LC3        ; wroe                                                 ; md0, md1, md2, md3, md4, md5, md6, md7                                                                       ;
+;  B  ; LC24       ; md0, rsel, q0, u_g0                                  ; d0                                                                                                           ;
+;  B  ; LC21       ; md1, rsel, q1, u_g1                                  ; d1                                                                                                           ;
+;  B  ; LC19       ; md2, rsel, q2, u_g2                                  ; d2                                                                                                           ;
+;  B  ; LC17       ; md3, rsel, q3, u_g3                                  ; d3                                                                                                           ;
+;  B  ; LC22       ; clk14, p1                                            ; lat_attr~5, lat_pix~3                                                                                        ;
+;  B  ; LC23       ; q0, md0                                              ; d0~8                                                                                                         ;
+;  B  ; LC18       ; q3, md3                                              ; d3~8                                                                                                         ;
+;  B  ; LC25       ; clk14, c0                                            ; s2                                                                                                           ;
+;  B  ; LC27       ; q2, md2                                              ; d2~8                                                                                                         ;
+;  B  ; LC20       ; q1, md1                                              ; d1~8                                                                                                         ;
+;  C  ; LC46       ; md4, rsel, q4, u_g4                                  ; d4                                                                                                           ;
+;  C  ; LC45       ; md5, rsel, q5, u_g5                                  ; d5                                                                                                           ;
+;  C  ; LC42       ; q6, md6                                              ; d6~10                                                                                                        ;
+;  C  ; LC36       ; q4, md4                                              ; d4~8                                                                                                         ;
+;  C  ; LC33       ; clk14, n_rd, s2, p0                                  ; n_moe~3, rsel, n_mwe~3, wroe                                                                                 ;
+;  C  ; LC39       ; clk14, p0, cpu, wrc, p1                              ; wroe~5                                                                                                       ;
+;  C  ; LC35       ; q5, md5                                              ; d5~8                                                                                                         ;
+;  C  ; LC40       ; md7, rsel, q7, u_g7                                  ; d7                                                                                                           ;
+;  C  ; LC43       ; md6, rsel, q6, u_g6                                  ; d6                                                                                                           ;
+;  C  ; LC41       ; q7, md7                                              ; d7~10                                                                                                        ;
+;  C  ; LC37       ; a14, a15, n_rd, n_iorq, a1, n_wr                     ; bc1                                                                                                          ;
+;  C  ; LC34       ; clk14, s1                                            ; p0, cpu, wrc, tg                                                                                             ;
+;  C  ; LC38       ; a15, n_wr, n_iorq, a1                                ; bdir                                                                                                         ;
+;  C  ; LC44       ; clk14, a0, a15, n_wr, n_iorq, a1                     ; w2, pg5, pg0, pg1, pg2, pg3, pg4                                                                             ;
+;  C  ; LC47       ; clk14, p0                                            ; h, row~10, r0, r1, r2, r3, r4, r5, r6, n_moe~3, rsel, n_mwe~3, wroe, lat_attr~5, lat_pix~3                   ;
+;  D  ; LC61       ; p0, p1                                               ; sel47                                                                                                        ;
+;  D  ; LC49       ; clk14, n_mreq, cpu, served                           ; served, cpu                                                                                                  ;
+;  D  ; LC55       ; clk14, p1, cpu, wrc                                  ; d0~8, d1~8, d2~8, d3~8, d4~8, d5~8, q0, q1, q2, q3, q4, q5, q6, q7, d6~10, d7~10                             ;
+;  D  ; LC51       ; p0, p1, cpu, wrc                                     ; n_mwe                                                                                                        ;
+;  D  ; LC57       ; tg, cpu, p1, h                                       ; lat_attr                                                                                                     ;
+;  D  ; LC56       ; tg, cpu, p1, h                                       ; lat_pix                                                                                                      ;
+;  D  ; LC59       ; clk14, cpu, s2, p0                                   ; sel24, lat_attr~5, lat_pix~3                                                                                 ;
+;  D  ; LC53       ; old_blk, pent                                        ; blk                                                                                                          ;
+;  D  ; LC62       ; clk14, s2                                            ; p1, cpu, wrc, row~10, r0, r1, r2, r3, r4, r5, r6, tg, n_moe~3, n_mwe~3, wroe, q0, q1, q2, q3, q4, q5, q6, q7 ;
+;  D  ; LC60       ; n_rd, a14, n_mreq, a15                               ; u_oe~3                                                                                                       ;
+;  D  ; LC64       ; clk14, n_rfsh, cpu, served, a14, n_mreq, a15, s2, p0 ; served, cpu, sel20, tg, n_moe~3, rsel, n_mwe~3, wroe, lat_attr~5, lat_pix~3, ma14~5, ma15~7, ma16~5          ;
+;  E  ; LC80       ; d5                                                   ; md5                                                                                                          ;
+;  E  ; LC77       ; d6                                                   ; md6                                                                                                          ;
+;  E  ; LC75       ; d7                                                   ; md7                                                                                                          ;
+;  E  ; LC71       ; clk14, md3, p0, rsel                                 ; d3~8, u_g3                                                                                                   ;
+;  E  ; LC66       ; clk14, md0, p0, rsel                                 ; d0~8, u_g0                                                                                                   ;
+;  E  ; LC68       ; clk14, md1, p0, rsel                                 ; d1~8, u_g1                                                                                                   ;
+;  E  ; LC70       ; clk14, md2, p0, rsel                                 ; d2~8, u_g2                                                                                                   ;
+;  E  ; LC73       ; p0, p1, cpu, wrc                                     ; n_moe                                                                                                        ;
+;  F  ; LC91       ; d0                                                   ; md0                                                                                                          ;
+;  F  ; LC88       ; d1                                                   ; md1                                                                                                          ;
+;  F  ; LC86       ; d2                                                   ; md2                                                                                                          ;
+;  F  ; LC83       ; d4                                                   ; md4                                                                                                          ;
+;  F  ; LC94       ; clk14, va1, p0, p1                                   ; ra1                                                                                                          ;
+;  F  ; LC93       ; clk14, va0, p0, p1                                   ; ra0                                                                                                          ;
+;  F  ; LC85       ; d3                                                   ; md3                                                                                                          ;
+;  G  ; LC103      ; clk14, md7, p0, rsel                                 ; u_g7, d7~10                                                                                                  ;
+;  G  ; LC104      ; clk14, va5, p0, p1                                   ; ra5                                                                                                          ;
+;  G  ; LC101      ; clk14, va4, p0, p1                                   ; ra4                                                                                                          ;
+;  G  ; LC99       ; clk14, va3, p0, p1                                   ; ra3                                                                                                          ;
+;  G  ; LC97       ; clk14, va2, p0, p1                                   ; ra2                                                                                                          ;
+;  G  ; LC105      ; clk14, va6, p0, p1                                   ; ra6                                                                                                          ;
+;  G  ; LC98       ; clk14, md4, p0, rsel                                 ; d4~8, u_g4                                                                                                   ;
+;  G  ; LC100      ; clk14, md5, p0, rsel                                 ; d5~8, u_g5                                                                                                   ;
+;  G  ; LC102      ; clk14, md6, p0, rsel                                 ; u_g6, d6~10                                                                                                  ;
+;  H  ; LC125      ; m128                                                 ; rom15                                                                                                        ;
+;  H  ; LC126      ; n_res, m128                                          ; n_compat                                                                                                     ;
+;  H  ; LC121      ; clk14, w1, w2, d5, n_res, m128, pg5                  ; pg5, pg0, pg1, pg2, pg3, pg4                                                                                 ;
+;  H  ; LC122      ; clk14, d0, w1, w2, pg5, n_res, m128, pg0             ; pg0, ma14~5                                                                                                  ;
+;  H  ; LC116      ; clk14, d1, w1, w2, pg5, n_res, m128, pg1             ; pg1, ma15~7                                                                                                  ;
+;  H  ; LC124      ; clk14, w1                                            ; pg5, pg0, pg1, pg2, pg3, pg4                                                                                 ;
+;  H  ; LC113      ; clk14, d3, w1, w2, pg5, n_res, m128, pg3             ; pg3, ma15~7                                                                                                  ;
+;  H  ; LC119      ; clk14, d4, w1, w2, pg5, n_res, m128, pg4             ; pg4, rom14~2                                                                                                 ;
+;  H  ; LC123      ; pg4, m128                                            ; rom14                                                                                                        ;
+;  H  ; LC115      ; pg0, a14, a15, cpu                                   ; ma14                                                                                                         ;
+;  H  ; LC120      ; pg3, cpu, pg1, a15, a14                              ; ma15                                                                                                         ;
+;  H  ; LC117      ; pg2, a14, a15, cpu                                   ; ma16                                                                                                         ;
+;  H  ; LC118      ;                                                      ; ma17                                                                                                         ;
+;  H  ; LC128      ; u_oe                                                 ; d0, d1, d2, d3, d4, d5, d6, d7                                                                               ;
+;  H  ; LC114      ; clk14, d2, w1, w2, pg5, n_res, m128, pg2             ; pg2, ma16~5                                                                                                  ;
++-----+------------+------------------------------------------------------+--------------------------------------------------------------------------------------------------------------+
+
+
++-------------------------------------------------------------------------+
+; Fitter Device Options                                                   ;
++----------------------------------------------+--------------------------+
+; Option                                       ; Setting                  ;
++----------------------------------------------+--------------------------+
+; Enable user-supplied start-up clock (CLKUSR) ; Off                      ;
+; Enable device-wide reset (DEV_CLRn)          ; Off                      ;
+; Enable device-wide output enable (DEV_OE)    ; Off                      ;
+; Enable INIT_DONE output                      ; Off                      ;
+; Configuration scheme                         ; Passive Serial           ;
+; Reserve all unused pins                      ; As output driving ground ;
+; Security bit                                 ; Off                      ;
+; Base pin-out file on sameframe device        ; Off                      ;
++----------------------------------------------+--------------------------+
+
+
++-----------------+
+; Fitter Messages ;
++-----------------+
+Warning (20028): Parallel compilation is not licensed and has been disabled
+Info (119006): Selected device EPM7128AELC84-10 for design "byte_ext128_atf"
+Warning (163076): Macrocell buffer inserted after node "u_oe"
+Warning (163076): Macrocell buffer inserted after node "wroe"
+Info: Quartus II 64-Bit Fitter was successful. 0 errors, 3 warnings
+    Info: Peak virtual memory: 4658 megabytes
+    Info: Processing ended: Tue Dec 22 01:39:07 2026
+    Info: Elapsed time: 00:00:00
+    Info: Total CPU time (on all processors): 00:00:00
+
+

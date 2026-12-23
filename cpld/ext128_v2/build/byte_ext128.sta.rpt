@@ -1,0 +1,904 @@
+TimeQuest Timing Analyzer report for byte_ext128
+Tue Dec 22 01:39:13 2026
+Quartus II 64-Bit Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. TimeQuest Timing Analyzer Summary
+  3. Parallel Compilation
+  4. SDC File List
+  5. Clocks
+  6. Fmax Summary
+  7. Setup Summary
+  8. Hold Summary
+  9. Recovery Summary
+ 10. Removal Summary
+ 11. Minimum Pulse Width Summary
+ 12. Setup: 'clk14'
+ 13. Hold: 'clk14'
+ 14. Minimum Pulse Width: 'clk14'
+ 15. Setup Times
+ 16. Hold Times
+ 17. Clock to Output Times
+ 18. Minimum Clock to Output Times
+ 19. Propagation Delay
+ 20. Minimum Propagation Delay
+ 21. Output Enable Times
+ 22. Minimum Output Enable Times
+ 23. Output Disable Times
+ 24. Minimum Output Disable Times
+ 25. Setup Transfers
+ 26. Hold Transfers
+ 27. Report TCCS
+ 28. Report RSKM
+ 29. Unconstrained Paths
+ 30. TimeQuest Timing Analyzer Messages
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 1991-2013 Altera Corporation
+Your use of Altera Corporation's design tools, logic functions 
+and other software and tools, and its AMPP partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Altera Program License 
+Subscription Agreement, Altera MegaCore Function License 
+Agreement, or other applicable license agreement, including, 
+without limitation, that your use is for the sole purpose of 
+programming logic devices manufactured by Altera and sold by 
+Altera or its authorized distributors.  Please refer to the 
+applicable agreement for further details.
+
+
+
++----------------------------------------------------------------------------------------+
+; TimeQuest Timing Analyzer Summary                                                      ;
++--------------------+-------------------------------------------------------------------+
+; Quartus II Version ; Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition ;
+; Revision Name      ; byte_ext128                                                       ;
+; Device Family      ; MAX7000S                                                          ;
+; Device Name        ; EPM7128SLC84-10                                                   ;
+; Timing Models      ; Final                                                             ;
+; Delay Model        ; Slow Model                                                        ;
+; Rise/Fall Delays   ; Unavailable                                                       ;
++--------------------+-------------------------------------------------------------------+
+
+
+Parallel compilation was disabled, but you have multiple processors available. Enable parallel compilation to reduce compilation time.
++-------------------------------------+
+; Parallel Compilation                ;
++----------------------------+--------+
+; Processors                 ; Number ;
++----------------------------+--------+
+; Number detected on machine ; 20     ;
+; Maximum allowed            ; 1      ;
++----------------------------+--------+
+
+
++-----------------------------------------------------+
+; SDC File List                                       ;
++-----------------+--------+--------------------------+
+; SDC File Path   ; Status ; Read at                  ;
++-----------------+--------+--------------------------+
+; byte_ext128.sdc ; OK     ; Tue Dec 22 01:39:12 2026 ;
++-----------------+--------+--------------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Clocks                                                                                                                                                                            ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+-----------+
+; Clock Name ; Type ; Period ; Frequency ; Rise  ; Fall   ; Duty Cycle ; Divide by ; Multiply by ; Phase ; Offset ; Edge List ; Edge Shift ; Inverted ; Master ; Source ; Targets   ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+-----------+
+; clk14      ; Base ; 71.428 ; 14.0 MHz  ; 0.000 ; 35.714 ;            ;           ;             ;       ;        ;           ;            ;          ;        ;        ; { clk14 } ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+-----------+
+
+
++------------------------------------------------+
+; Fmax Summary                                   ;
++----------+-----------------+------------+------+
+; Fmax     ; Restricted Fmax ; Clock Name ; Note ;
++----------+-----------------+------------+------+
+; 50.0 MHz ; 50.0 MHz        ; clk14      ;      ;
++----------+-----------------+------------+------+
+This panel reports FMAX for every clock in the design, regardless of the user-specified clock periods.  FMAX is only computed for paths where the source and destination registers or ports are driven by the same clock.  Paths of different clocks, including generated clocks, are ignored.  For paths between a clock and its inversion, FMAX is computed as if the rising and falling edges are scaled along with FMAX, such that the duty cycle (in terms of a percentage) is maintained. Altera recommends that you always use clock constraints and other slack reports for sign-off analysis.
+
+
++--------------------------------+
+; Setup Summary                  ;
++-------+--------+---------------+
+; Clock ; Slack  ; End Point TNS ;
++-------+--------+---------------+
+; clk14 ; 25.714 ; 0.000         ;
++-------+--------+---------------+
+
+
++-------------------------------+
+; Hold Summary                  ;
++-------+-------+---------------+
+; Clock ; Slack ; End Point TNS ;
++-------+-------+---------------+
+; clk14 ; 5.000 ; 0.000         ;
++-------+-------+---------------+
+
+
+--------------------
+; Recovery Summary ;
+--------------------
+No paths to report.
+
+
+-------------------
+; Removal Summary ;
+-------------------
+No paths to report.
+
+
++--------------------------------+
+; Minimum Pulse Width Summary    ;
++-------+--------+---------------+
+; Clock ; Slack  ; End Point TNS ;
++-------+--------+---------------+
+; clk14 ; 31.714 ; 0.000         ;
++-------+--------+---------------+
+
+
++----------------------------------------------------------------------------------------------------+
+; Setup: 'clk14'                                                                                     ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+; Slack  ; From Node ; To Node ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+; 25.714 ; p1        ; rsel    ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; cpu       ; rsel    ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; wrc       ; rsel    ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; p1        ; h       ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; s2        ; p0      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; s2        ; cpu     ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; s2        ; wrc     ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q0      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q1      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q2      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q3      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q4      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q5      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q6      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; rsel      ; q7      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 25.714 ; s2        ; tg      ; clk14        ; clk14       ; 35.714       ; 0.000      ; 8.000      ;
+; 61.428 ; s1        ; s2      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; cpu       ; served  ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; served    ; served  ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; cpu       ; cpu     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; served    ; cpu     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; cpu     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; wrc     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; p1      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; wroe    ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; cpu       ; wroe    ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; wrc       ; wroe    ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; wroe    ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q0      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q1      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q2      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q3      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q4      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q5      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q6      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; q7      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; w2      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r0      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r0      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r1      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r1      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r2      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r2      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r3      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r3      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r4      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r4      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r5      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r5      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; r6      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p1        ; r6      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; tg        ; tg      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; cpu       ; tg      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; p0        ; tg      ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg5     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg5     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg5     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg0     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg0     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg0     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg0       ; pg0     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg1     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg1     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg1     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg1       ; pg1     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg2     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg2     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg2     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg2       ; pg2     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg3     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg3     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg3     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg3       ; pg3     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w1        ; pg4     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; w2        ; pg4     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg5       ; pg4     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
+; 61.428 ; pg4       ; pg4     ; clk14        ; clk14       ; 71.428       ; 0.000      ; 8.000      ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+
+
++----------------------------------------------------------------------------------------------------+
+; Hold: 'clk14'                                                                                      ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+; Slack  ; From Node ; To Node ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+; 5.000  ; s1        ; s2      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; cpu       ; served  ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; served    ; served  ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; cpu       ; cpu     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; served    ; cpu     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; cpu     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; wrc     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; p1      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; wroe    ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; cpu       ; wroe    ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; wrc       ; wroe    ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; wroe    ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q0      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q1      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q2      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q3      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q4      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q5      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q6      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; q7      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; w2      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r0      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r0      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r1      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r1      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r2      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r2      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r3      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r3      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r4      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r4      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r5      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r5      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; r6      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p1        ; r6      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; tg        ; tg      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; cpu       ; tg      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; p0        ; tg      ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg5     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg5     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg5     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg0     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg0     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg0     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg0       ; pg0     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg1     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg1     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg1     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg1       ; pg1     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg2     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg2     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg2     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg2       ; pg2     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg3     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg3     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg3     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg3       ; pg3     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w1        ; pg4     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; w2        ; pg4     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg5       ; pg4     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 5.000  ; pg4       ; pg4     ; clk14        ; clk14       ; 0.000        ; 0.000      ; 8.000      ;
+; 40.714 ; p1        ; rsel    ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; cpu       ; rsel    ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; wrc       ; rsel    ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; p1        ; h       ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; s2        ; p0      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; s2        ; cpu     ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; s2        ; wrc     ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q0      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q1      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q2      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q3      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q4      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q5      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q6      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; rsel      ; q7      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
+; 40.714 ; s2        ; tg      ; clk14        ; clk14       ; -35.714      ; 0.000      ; 8.000      ;
++--------+-----------+---------+--------------+-------------+--------------+------------+------------+
+
+
++------------------------------------------------------------------------------------------------+
+; Minimum Pulse Width: 'clk14'                                                                   ;
++--------+--------------+----------------+------------------+-------+------------+---------------+
+; Slack  ; Actual Width ; Required Width ; Type             ; Clock ; Clock Edge ; Target        ;
++--------+--------------+----------------+------------------+-------+------------+---------------+
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; cpu           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; cpu           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Rise       ; h             ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Rise       ; h             ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; p0            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; p0            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; p1            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; p1            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg0           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg0           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg1           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg1           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg2           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg2           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg3           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg3           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg4           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg4           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; pg5           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; pg5           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q0            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q0            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q1            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q1            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q2            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q2            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q3            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q3            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q4            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q4            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q5            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q5            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q6            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q6            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; q7            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; q7            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r0            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r0            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r1            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r1            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r2            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r2            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r3            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r3            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r4            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r4            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r5            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r5            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; r6            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; r6            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Rise       ; rsel          ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Rise       ; rsel          ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Rise       ; s1            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Rise       ; s1            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Rise       ; s2            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Rise       ; s2            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; served        ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; served        ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; tg            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; tg            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; w1            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; w1            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; w2            ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; w2            ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; wrc           ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; wrc           ;
+; 31.714 ; 35.714       ; 4.000          ; High Pulse Width ; clk14 ; Fall       ; wroe          ;
+; 31.714 ; 35.714       ; 4.000          ; Low Pulse Width  ; clk14 ; Fall       ; wroe          ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; clk14|dataout ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; clk14|dataout ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; cpu|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; cpu|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; h|clk         ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; h|clk         ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; p0|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; p0|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; p1|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; p1|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg0|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg0|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg1|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg1|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg2|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg2|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg3|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg3|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg4|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg4|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; pg5|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; pg5|clk       ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; q0|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; q0|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; q1|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; q1|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; q2|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; q2|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; q3|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; q3|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; High Pulse Width ; clk14 ; Rise       ; q4|clk        ;
+; 35.714 ; 35.714       ; 0.000          ; Low Pulse Width  ; clk14 ; Rise       ; q4|clk        ;
++--------+--------------+----------------+------------------+-------+------------+---------------+
+
+
++-----------------------------------------------------------------------+
+; Setup Times                                                           ;
++-----------+------------+-------+-------+------------+-----------------+
+; Data Port ; Clock Port ; Rise  ; Fall  ; Clock Edge ; Clock Reference ;
++-----------+------------+-------+-------+------------+-----------------+
+; c0        ; clk14      ; 7.000 ; 7.000 ; Rise       ; clk14           ;
+; a0        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; a1        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; a14       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; a15       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d0        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d1        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d2        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d3        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d4        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; d5        ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; m128      ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md0       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md1       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md2       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md3       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md4       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md5       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md6       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; md7       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_iorq    ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_mreq    ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_rd      ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_res     ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_rfsh    ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; n_wr      ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va0       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va1       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va2       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va3       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va4       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va5       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
+; va6       ; clk14      ; 7.000 ; 7.000 ; Fall       ; clk14           ;
++-----------+------------+-------+-------+------------+-----------------+
+
+
++-------------------------------------------------------------------------+
+; Hold Times                                                              ;
++-----------+------------+--------+--------+------------+-----------------+
+; Data Port ; Clock Port ; Rise   ; Fall   ; Clock Edge ; Clock Reference ;
++-----------+------------+--------+--------+------------+-----------------+
+; c0        ; clk14      ; -2.000 ; -2.000 ; Rise       ; clk14           ;
+; a0        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; a1        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; a14       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; a15       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d0        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d1        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d2        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d3        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d4        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; d5        ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; m128      ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md0       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md1       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md2       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md3       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md4       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md5       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md6       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; md7       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_iorq    ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_mreq    ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_rd      ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_res     ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_rfsh    ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; n_wr      ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va0       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va1       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va2       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va3       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va4       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va5       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
+; va6       ; clk14      ; -2.000 ; -2.000 ; Fall       ; clk14           ;
++-----------+------------+--------+--------+------------+-----------------+
+
+
++-------------------------------------------------------------------------+
+; Clock to Output Times                                                   ;
++-----------+------------+--------+--------+------------+-----------------+
+; Data Port ; Clock Port ; Rise   ; Fall   ; Clock Edge ; Clock Reference ;
++-----------+------------+--------+--------+------------+-----------------+
+; d0        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d1        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d2        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d3        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d4        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d5        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d6        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d7        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; lat_attr  ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; lat_pix   ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d0        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d1        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d2        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d3        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d4        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d5        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d6        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; d7        ; clk14      ; 21.000 ; 21.000 ; Fall       ; clk14           ;
+; lat_attr  ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; lat_pix   ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma14      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma15      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma16      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; n_moe     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; n_mwe     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ra0       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra1       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra2       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra3       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra4       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra5       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra6       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; rom14     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; sel20     ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; sel24     ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; sel47     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
++-----------+------------+--------+--------+------------+-----------------+
+
+
++-------------------------------------------------------------------------+
+; Minimum Clock to Output Times                                           ;
++-----------+------------+--------+--------+------------+-----------------+
+; Data Port ; Clock Port ; Rise   ; Fall   ; Clock Edge ; Clock Reference ;
++-----------+------------+--------+--------+------------+-----------------+
+; d0        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d1        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d2        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d3        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d4        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d5        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d6        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d7        ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; lat_attr  ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; lat_pix   ; clk14      ; 13.000 ; 13.000 ; Rise       ; clk14           ;
+; d0        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d1        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d2        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d3        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d4        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d5        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d6        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; d7        ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; lat_attr  ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; lat_pix   ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma14      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma15      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ma16      ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; n_moe     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; n_mwe     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; ra0       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra1       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra2       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra3       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra4       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra5       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; ra6       ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; rom14     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
+; sel20     ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; sel24     ; clk14      ; 5.000  ; 5.000  ; Fall       ; clk14           ;
+; sel47     ; clk14      ; 13.000 ; 13.000 ; Fall       ; clk14           ;
++-----------+------------+--------+--------+------------+-----------------+
+
+
++--------------------------------------------------------------+
+; Propagation Delay                                            ;
++------------+-------------+--------+--------+--------+--------+
+; Input Port ; Output Port ; RR     ; RF     ; FR     ; FF     ;
++------------+-------------+--------+--------+--------+--------+
+; a1         ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; a1         ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; a14        ; bc1         ; 10.000 ;        ;        ; 10.000 ;
+; a14        ; d0          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d1          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d2          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d3          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d4          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d5          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d6          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d7          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; ma14        ; 10.000 ;        ;        ; 10.000 ;
+; a14        ; ma15        ;        ; 10.000 ; 10.000 ;        ;
+; a14        ; ma16        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; bc1         ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; bdir        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; d0          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d1          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d2          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d3          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d4          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d5          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d6          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d7          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; ma14        ;        ; 10.000 ; 10.000 ;        ;
+; a15        ; ma15        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; ma16        ;        ; 10.000 ; 10.000 ;        ;
+; d0         ; md0         ; 10.000 ;        ;        ; 10.000 ;
+; d1         ; md1         ; 10.000 ;        ;        ; 10.000 ;
+; d2         ; md2         ; 10.000 ;        ;        ; 10.000 ;
+; d3         ; md3         ; 10.000 ;        ;        ; 10.000 ;
+; d4         ; md4         ; 10.000 ;        ;        ; 10.000 ;
+; d5         ; md5         ; 10.000 ;        ;        ; 10.000 ;
+; d6         ; md6         ; 10.000 ;        ;        ; 10.000 ;
+; d7         ; md7         ; 10.000 ;        ;        ; 10.000 ;
+; m128       ; n_compat    ;        ; 10.000 ; 10.000 ;        ;
+; m128       ; rom14       ; 10.000 ;        ;        ; 10.000 ;
+; m128       ; rom15       ;        ; 10.000 ; 10.000 ;        ;
+; md0        ; d0          ; 18.000 ;        ;        ; 18.000 ;
+; md1        ; d1          ; 18.000 ;        ;        ; 18.000 ;
+; md2        ; d2          ; 18.000 ;        ;        ; 18.000 ;
+; md3        ; d3          ; 18.000 ;        ;        ; 18.000 ;
+; md4        ; d4          ; 18.000 ;        ;        ; 18.000 ;
+; md5        ; d5          ; 18.000 ;        ;        ; 18.000 ;
+; md6        ; d6          ; 18.000 ;        ;        ; 18.000 ;
+; md7        ; d7          ; 18.000 ;        ;        ; 18.000 ;
+; n_iorq     ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_iorq     ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; n_mreq     ; d0          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d1          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d2          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d3          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d4          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d5          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d6          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d7          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_rd       ; d0          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d1          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d2          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d3          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d4          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d5          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d6          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d7          ;        ; 24.500 ; 24.500 ;        ;
+; n_res      ; n_compat    ; 10.000 ;        ;        ; 10.000 ;
+; n_wr       ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_wr       ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; old_blk    ; blk         ;        ; 10.000 ; 10.000 ;        ;
+; pent       ; blk         ;        ; 10.000 ; 10.000 ;        ;
++------------+-------------+--------+--------+--------+--------+
+
+
++--------------------------------------------------------------+
+; Minimum Propagation Delay                                    ;
++------------+-------------+--------+--------+--------+--------+
+; Input Port ; Output Port ; RR     ; RF     ; FR     ; FF     ;
++------------+-------------+--------+--------+--------+--------+
+; a1         ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; a1         ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; a14        ; bc1         ; 10.000 ;        ;        ; 10.000 ;
+; a14        ; d0          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d1          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d2          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d3          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d4          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d5          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d6          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; d7          ; 24.500 ;        ;        ; 24.500 ;
+; a14        ; ma14        ; 10.000 ;        ;        ; 10.000 ;
+; a14        ; ma15        ;        ; 10.000 ; 10.000 ;        ;
+; a14        ; ma16        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; bc1         ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; bdir        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; d0          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d1          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d2          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d3          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d4          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d5          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d6          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; d7          ; 24.500 ;        ;        ; 24.500 ;
+; a15        ; ma14        ;        ; 10.000 ; 10.000 ;        ;
+; a15        ; ma15        ; 10.000 ;        ;        ; 10.000 ;
+; a15        ; ma16        ;        ; 10.000 ; 10.000 ;        ;
+; d0         ; md0         ; 10.000 ;        ;        ; 10.000 ;
+; d1         ; md1         ; 10.000 ;        ;        ; 10.000 ;
+; d2         ; md2         ; 10.000 ;        ;        ; 10.000 ;
+; d3         ; md3         ; 10.000 ;        ;        ; 10.000 ;
+; d4         ; md4         ; 10.000 ;        ;        ; 10.000 ;
+; d5         ; md5         ; 10.000 ;        ;        ; 10.000 ;
+; d6         ; md6         ; 10.000 ;        ;        ; 10.000 ;
+; d7         ; md7         ; 10.000 ;        ;        ; 10.000 ;
+; m128       ; n_compat    ;        ; 10.000 ; 10.000 ;        ;
+; m128       ; rom14       ; 10.000 ;        ;        ; 10.000 ;
+; m128       ; rom15       ;        ; 10.000 ; 10.000 ;        ;
+; md0        ; d0          ; 10.000 ;        ;        ; 10.000 ;
+; md1        ; d1          ; 10.000 ;        ;        ; 10.000 ;
+; md2        ; d2          ; 10.000 ;        ;        ; 10.000 ;
+; md3        ; d3          ; 10.000 ;        ;        ; 10.000 ;
+; md4        ; d4          ; 10.000 ;        ;        ; 10.000 ;
+; md5        ; d5          ; 10.000 ;        ;        ; 10.000 ;
+; md6        ; d6          ; 10.000 ;        ;        ; 10.000 ;
+; md7        ; d7          ; 10.000 ;        ;        ; 10.000 ;
+; n_iorq     ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_iorq     ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; n_mreq     ; d0          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d1          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d2          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d3          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d4          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d5          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d6          ;        ; 24.500 ; 24.500 ;        ;
+; n_mreq     ; d7          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_rd       ; d0          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d1          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d2          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d3          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d4          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d5          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d6          ;        ; 24.500 ; 24.500 ;        ;
+; n_rd       ; d7          ;        ; 24.500 ; 24.500 ;        ;
+; n_res      ; n_compat    ; 10.000 ;        ;        ; 10.000 ;
+; n_wr       ; bc1         ;        ; 10.000 ; 10.000 ;        ;
+; n_wr       ; bdir        ;        ; 10.000 ; 10.000 ;        ;
+; old_blk    ; blk         ;        ; 10.000 ; 10.000 ;        ;
+; pent       ; blk         ;        ; 10.000 ; 10.000 ;        ;
++------------+-------------+--------+--------+--------+--------+
+
+
++-----------------------------------------------------------------------+
+; Output Enable Times                                                   ;
++-----------+------------+--------+------+------------+-----------------+
+; Data Port ; Clock Port ; Rise   ; Fall ; Clock Edge ; Clock Reference ;
++-----------+------------+--------+------+------------+-----------------+
+; md0       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md1       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md2       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md3       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md4       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md5       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md6       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md7       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
++-----------+------------+--------+------+------------+-----------------+
+
+
++-----------------------------------------------------------------------+
+; Minimum Output Enable Times                                           ;
++-----------+------------+--------+------+------------+-----------------+
+; Data Port ; Clock Port ; Rise   ; Fall ; Clock Edge ; Clock Reference ;
++-----------+------------+--------+------+------------+-----------------+
+; md0       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md1       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md2       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md3       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md4       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md5       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md6       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
+; md7       ; clk14      ; 19.500 ;      ; Fall       ; clk14           ;
++-----------+------------+--------+------+------------+-----------------+
+
+
++-------------------------------------------------------------------------------+
+; Output Disable Times                                                          ;
++-----------+------------+-----------+-----------+------------+-----------------+
+; Data Port ; Clock Port ; 0 to Hi-Z ; 1 to Hi-Z ; Clock Edge ; Clock Reference ;
++-----------+------------+-----------+-----------+------------+-----------------+
+; md0       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md1       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md2       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md3       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md4       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md5       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md6       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md7       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
++-----------+------------+-----------+-----------+------------+-----------------+
+
+
++-------------------------------------------------------------------------------+
+; Minimum Output Disable Times                                                  ;
++-----------+------------+-----------+-----------+------------+-----------------+
+; Data Port ; Clock Port ; 0 to Hi-Z ; 1 to Hi-Z ; Clock Edge ; Clock Reference ;
++-----------+------------+-----------+-----------+------------+-----------------+
+; md0       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md1       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md2       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md3       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md4       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md5       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md6       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
+; md7       ; clk14      ; 19.500    ;           ; Fall       ; clk14           ;
++-----------+------------+-----------+-----------+------------+-----------------+
+
+
++-------------------------------------------------------------------+
+; Setup Transfers                                                   ;
++------------+----------+----------+----------+----------+----------+
+; From Clock ; To Clock ; RR Paths ; FR Paths ; RF Paths ; FF Paths ;
++------------+----------+----------+----------+----------+----------+
+; clk14      ; clk14    ; 1        ; 4        ; 12       ; 89       ;
++------------+----------+----------+----------+----------+----------+
+Entries labeled "false path" only account for clock-to-clock false paths and not path-based false paths. As a result, actual path counts may be lower than reported.
+
+
++-------------------------------------------------------------------+
+; Hold Transfers                                                    ;
++------------+----------+----------+----------+----------+----------+
+; From Clock ; To Clock ; RR Paths ; FR Paths ; RF Paths ; FF Paths ;
++------------+----------+----------+----------+----------+----------+
+; clk14      ; clk14    ; 1        ; 4        ; 12       ; 89       ;
++------------+----------+----------+----------+----------+----------+
+Entries labeled "false path" only account for clock-to-clock false paths and not path-based false paths. As a result, actual path counts may be lower than reported.
+
+
+---------------
+; Report TCCS ;
+---------------
+No dedicated SERDES Transmitter circuitry present in device or used in design
+
+
+---------------
+; Report RSKM ;
+---------------
+No dedicated SERDES Receiver circuitry present in device or used in design
+
+
++------------------------------------------------+
+; Unconstrained Paths                            ;
++---------------------------------+-------+------+
+; Property                        ; Setup ; Hold ;
++---------------------------------+-------+------+
+; Illegal Clocks                  ; 0     ; 0    ;
+; Unconstrained Clocks            ; 0     ; 0    ;
+; Unconstrained Input Ports       ; 37    ; 37   ;
+; Unconstrained Input Port Paths  ; 115   ; 115  ;
+; Unconstrained Output Ports      ; 39    ; 39   ;
+; Unconstrained Output Port Paths ; 129   ; 129  ;
++---------------------------------+-------+------+
+
+
++------------------------------------+
+; TimeQuest Timing Analyzer Messages ;
++------------------------------------+
+Info: *******************************************************************
+Info: Running Quartus II 64-Bit TimeQuest Timing Analyzer
+    Info: Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
+    Info: Processing started: Tue Dec 22 01:39:10 2026
+Info: Command: quartus_sta byte_ext128 -c byte_ext128
+Info: qsta_default_script.tcl version: #1
+Warning (20028): Parallel compilation is not licensed and has been disabled
+Info (306004): Started post-fitting delay annotation
+Info (306005): Delay annotation completed successfully
+Warning (335095): TimeQuest Timing Analyzer does not support the analysis of latches as synchronous elements for the currently selected device family.
+Info (332104): Reading SDC File: 'byte_ext128.sdc'
+Info: Found TIMEQUEST_REPORT_SCRIPT_INCLUDE_DEFAULT_ANALYSIS = ON
+Info (332146): Worst-case setup slack is 25.714
+    Info (332119):     Slack End Point TNS Clock 
+    Info (332119): ========= ============= =====================
+    Info (332119):    25.714         0.000 clk14 
+Info (332146): Worst-case hold slack is 5.000
+    Info (332119):     Slack End Point TNS Clock 
+    Info (332119): ========= ============= =====================
+    Info (332119):     5.000         0.000 clk14 
+Info (332140): No Recovery paths to report
+Info (332140): No Removal paths to report
+Info (332146): Worst-case minimum pulse width slack is 31.714
+    Info (332119):     Slack End Point TNS Clock 
+    Info (332119): ========= ============= =====================
+    Info (332119):    31.714         0.000 clk14 
+Info (332001): The selected device family is not supported by the report_metastability command.
+Info (332102): Design is not fully constrained for setup requirements
+Info (332102): Design is not fully constrained for hold requirements
+Info: Quartus II 64-Bit TimeQuest Timing Analyzer was successful. 0 errors, 2 warnings
+    Info: Peak virtual memory: 4486 megabytes
+    Info: Processing ended: Tue Dec 22 01:39:13 2026
+    Info: Elapsed time: 00:00:03
+    Info: Total CPU time (on all processors): 00:00:00
+
+
