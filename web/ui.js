@@ -705,8 +705,13 @@
     m.toneRate = ac.sampleRate;
   }
   const dc = [0, 0];
+  const drv = m.fdc.sound = new DriveSound();
+  const setDrv = () => { drv.on = $('cDrvSound').checked; drv.volume = $('rDrvSound').value / 100; $('rDrvSound').disabled = !drv.on; };
+  $('cDrvSound').onchange = () => { setDrv(); scr.focus(); };
+  $('rDrvSound').oninput = setDrv; $('rDrvSound').onchange = () => scr.focus();
   m.audio = (buf) => {
     if (!ac || ac.state !== 'running' || turbo) return;
+    if (m.soundOn) drv.mix(buf, buf.right, m.frameBase - m.frameT, m.frameBase, ac.sampleRate, m.fdc.drives);
     const b = ac.createBuffer(2, buf.length, ac.sampleRate);
     [buf, buf.right].forEach((ch, n) => {
       for (let i = 0; i < ch.length; i++) { dc[n] += (ch[i] - dc[n]) * 0.002; ch[i] -= dc[n]; } // remove DC
@@ -882,7 +887,7 @@
   // start-up: «Байт» 128К with the CPLD mod, straight into TR-DOS 5.04T (set explicitly: the browser
   // may restore the old choice on reload)
   m.reset(false);
-  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false; $('cNoFlicker').checked = true; $('c60').checked = false; $('c1T').checked = false; $('cJoy').checked = true; $('cCpld').checked = false; $('cCpld').disabled = false; $('rInt').value = 50; setInt();
+  $('selModel').value = 'byte128p'; $('cPlis').checked = true; $('cAy').checked = true; $('cSd').checked = true; $('cCovox').checked = true; $('cA0').checked = true; $('selStereo').value = 'acb'; $('rMix').value = 30; $('rMix').disabled = false; $('cNoFlicker').checked = true; $('c60').checked = false; $('c1T').checked = false; $('cJoy').checked = true; $('cCpld').checked = false; $('cCpld').disabled = false; $('rInt').value = 50; setInt(); $('cDrvSound').checked = true; $('rDrvSound').value = 50; setDrv();
   await $('selModel').onchange();
   if (m.beta) m.resetTrdos(); else m.reset(false);     // at start-up there is nothing to keep
   last = performance.now();

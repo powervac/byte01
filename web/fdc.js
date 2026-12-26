@@ -85,9 +85,12 @@ class FDC {
   constructor(machine) {
     this.m = machine;
     this.drives = [null, null];
+    this.sound = null;               // DriveSound (drivesound.js) listens to what the drive does
     this.reset();
   }
   reset() {
+    // after a reset the ВГ93 itself takes the head to track 0, at its slowest rate
+    if (this.sound && this.cyl[this.drive]) this.sound.note(this.now(), 'seek', this.drive, this.cyl[this.drive], 0, 3);
     this.cmd = 0; this.track = 0; this.sector = 1; this.data = 0; this.status = 0;
     this.sys = 0; this.drive = 0; this.side = 0;
     this.cyl = [0, 0];
@@ -216,6 +219,7 @@ class FDC {
     if (!(v & 0x80)) { // type I
       this.type = 1;
       let cyl = this.cyl[this.drive];
+      const from = cyl;
       const op = v >> 4;
       if (op === 0) { cyl = 0; this.track = 0; }
       else if (op === 1) { // seek to data reg
@@ -227,6 +231,7 @@ class FDC {
       }
       if (cyl < 0) cyl = 0; if (cyl > 85) cyl = 85;
       this.cyl[this.drive] = cyl;
+      if (this.sound) this.sound.note(this.now(), 'seek', this.drive, from, cyl, v & 3);
       if (op === 0) this.track = 0;
       let st = 0x01; // busy briefly
       if (!d) st |= 0x80;
@@ -239,6 +244,7 @@ class FDC {
       return;
     }
     this.type = 2;
+    if (this.sound) this.sound.note(this.now(), 'data', this.drive);
     if (!d) { this.status = 0x80; return; }
     const cyl = this.cyl[this.drive];
     const side = this.side;

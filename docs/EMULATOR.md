@@ -31,6 +31,7 @@ byte01/
 │   ├── tzx.js, zip.js   — кассеты TZX, чтение ZIP
 │   ├── printer.js       — матричный принтер «Байт-01»
 │   ├── fdc.js           — ВГ93 (КВУ «Байт-01» и Beta Disk), образы KDI/TRD, преобразование SCL→TRD
+│   ├── drivesound.js    — звук дисковода (синтез): мотор, шаги головки, магнит, защёлка
 │   ├── roms/            — кроме перечисленных: DD9_RT5_nowait.rom, DD9_RT5_sram.rom, DD11_RT5_pentagon.rom
 │   │   │                  (переделка без торможения) и gs105a.rom (General Sound)
 │   │   ├── Byte01.rom   — ПЗУ «Байт-01» (DD87+DD88), zxbyte.org

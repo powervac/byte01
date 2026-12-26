@@ -147,6 +147,9 @@
       <div class="row">A: <select id="selA"></select> <label class="file">File…<input type="file" id="fA" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
       <div class="row">B: <select id="selB"></select> <label class="file">File…<input type="file" id="fB" accept=".kdi,.trd,.scl,.img,.zip"></label></div>
       <div class="row"><label><input type="checkbox" id="cAutoTrdos" checked> TRD/SCL in A: start TR-DOS at once</label></div>
+      <div class="row" title="The motor, the steps of the head, the disk rubbing in its envelope. Not heard in Turbo and Fast forward">
+        <label><input type="checkbox" id="cDrvSound" checked> Drive sound</label><input type="range" id="rDrvSound" min="5" max="100" value="50" style="flex:1;min-width:80px" aria-label="Volume of the drive sound">
+      </div>
       <div class="row"><button id="bSaveA">Save A:</button><span class="mut">KDI: 5×1024, 2×80 (Byte-01 CP/M)</span></div>
     </div>
     <div class="box">
@@ -186,7 +189,7 @@
 // load the emulator scripts bypassing the browser cache, so a page reload always gets the current code
 (async () => {
   const v = Date.now();
-  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'printer.js', 'byte01.js', 'tzx.js', 'next.js', 'cpld.js', 'zip.js', 'disasm.js', 'asm.js', 'monitor.js', 'ui.js'])
+  for (const f of ['z80.js', 'gs.js', 'fdc.js', 'drivesound.js', 'printer.js', 'byte01.js', 'tzx.js', 'next.js', 'cpld.js', 'zip.js', 'disasm.js', 'asm.js', 'monitor.js', 'ui.js'])
     await new Promise((ok, err) => { const s = document.createElement('script'); s.src = f + '?v=' + v; s.onload = ok; s.onerror = err; document.body.appendChild(s); });
 })();
 </script>
