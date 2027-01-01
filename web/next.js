@@ -123,7 +123,7 @@ class Next {
     this.nextLine = 0;                      // the next television line to draw
     this.lineIntDone = false;
     // timers: mode is the last control word, tc the time constant
-    this.ctc = Array.from({ length: 8 }, () => ({ mode: 0, tc: 256, wantTc: false, run: false, start: 0, base: 0, seen: 0 }));
+    this.ctc = Array.from({ length: 8 }, () => ({ mode: 0, tc: 256, next: 256, wantTc: false, run: false, start: 0, base: 0, done: 0, seen: 0 }));
     this.ctcEnabled = 0;                    // which of them interrupt: a bit each
     this.ctcDue = Infinity;                 // when the next such interrupt comes, in 28 MHz clocks
     this.map();
@@ -262,38 +262,78 @@ class Next {
 
   // ---- CTC: eight timers on ports #183B-#1F3B, fed with 28 MHz whatever the processor speed ----
   clock() { return (this.m.frameBase + this.m.cpu.tstates / this.mult) * 8; }
-  // clocks from one zero of a channel to the next; a counter counts the zeros of the channel before
-  ctcPeriod(n) {
+  // clocks in one count of a timer
+  ctcStep(c) { return c.mode & 0x20 ? 256 : 16; }
+  // A time constant written to a running channel waits in c.next until the count reaches zero, as in the
+  // hardware (ctc_chan.vhd). Music that bends its notes this way writes it in every interrupt: were the
+  // channel started again, each period would grow by the way to the interrupt routine, and the note would fall
+  ctcSettle(n, now) {
     const c = this.ctc[n];
-    if (!(c.mode & 0x40)) return (c.mode & 0x20 ? 256 : 16) * c.tc;
-    return n && this.ctc[n - 1].run ? this.ctcPeriod(n - 1) * c.tc : Infinity;
+    if (!c.run || c.next === c.tc) return;
+    if (!(c.mode & 0x40)) {
+      const period = this.ctcStep(c) * c.tc;
+      if (now < c.start + period) return;
+      c.start += period;
+    } else {
+      if (!n || this.ctcRounds(n - 1, now) - c.base < c.tc) return;
+      c.base += c.tc;
+    }
+    c.done++; c.tc = c.next;
   }
-  // how many times the channel has reached zero since it was started
+  // how many times the channel has reached zero, restarts included: a counter counts the zeros of the
+  // channel before it, and must not lose count when that one is started again
   ctcRounds(n, now) {
     const c = this.ctc[n];
-    if (!c.run) return 0;
-    if (!(c.mode & 0x40)) return Math.floor((now - c.start) / this.ctcPeriod(n));
-    return n ? Math.floor(Math.max(0, this.ctcRounds(n - 1, now) - c.base) / c.tc) : 0;
+    if (!c.run) return c.done;
+    this.ctcSettle(n, now);
+    if (!(c.mode & 0x40)) return c.done + Math.floor((now - c.start) / (this.ctcStep(c) * c.tc));
+    return c.done + (n ? Math.floor(Math.max(0, this.ctcRounds(n - 1, now) - c.base) / c.tc) : 0);
+  }
+  // brings start (or base) and done up to the last zero, so that what changes now acts on the current period only
+  ctcAdvance(n, now) {
+    const c = this.ctc[n], rounds = this.ctcRounds(n, now), more = (rounds - c.done) * c.tc;
+    if (c.mode & 0x40) c.base += more; else c.start += more * this.ctcStep(c);
+    c.done = rounds;
+  }
+  // when the channel reaches zero for the given time, if nothing is written to it before
+  ctcWhen(n, round) {
+    const c = this.ctc[n];
+    if (!c.run) return Infinity;
+    const left = round - c.done, counts = left > 1 ? c.tc + (left - 1) * c.next : left * c.tc;
+    if (!(c.mode & 0x40)) return c.start + counts * this.ctcStep(c);
+    return n ? this.ctcWhen(n - 1, c.base + counts) : Infinity;
+  }
+  // how far the channel has counted from its last zero
+  ctcCount(n, now) {
+    const c = this.ctc[n];
+    this.ctcSettle(n, now);
+    if (!(c.mode & 0x40)) return Math.floor((now - c.start) / this.ctcStep(c)) % c.tc;
+    return n ? Math.max(0, this.ctcRounds(n - 1, now) - c.base) % c.tc : 0;
   }
   ctcRead(n) {
-    const c = this.ctc[n], now = this.clock();
-    if (!c.run) return c.tc & 255;
-    if (!(c.mode & 0x40)) {
-      const step = c.mode & 0x20 ? 256 : 16;
-      return (c.tc - (Math.floor((now - c.start) / step) % c.tc)) & 255;
-    }
-    return (c.tc - (n ? Math.max(0, this.ctcRounds(n - 1, now) - c.base) % c.tc : 0)) & 255;
+    const c = this.ctc[n];
+    return (c.run ? c.tc - this.ctcCount(n, this.clock()) : c.next) & 255;
   }
   ctcWrite(n, v) {
-    const c = this.ctc[n];
-    if (c.wantTc) {                         // the time constant: the channel starts
-      c.tc = v || 256; c.wantTc = false; c.run = true; c.seen = 0;
-      c.start = this.clock();
-      c.base = n ? this.ctcRounds(n - 1, c.start) : 0;
+    const c = this.ctc[n], now = this.clock();
+    if (c.wantTc) {                         // the time constant
+      c.wantTc = false;
+      if (c.run) { this.ctcAdvance(n, now); c.next = v || 256; }
+      else {                                // the channel starts
+        c.tc = c.next = v || 256; c.run = true; c.seen = c.done;
+        c.start = now;
+        c.base = n ? this.ctcRounds(n - 1, now) : 0;
+      }
     } else if (v & 1) {                     // a control word
+      if (v & 2) { c.seen = c.done = this.ctcRounds(n, now); c.run = false; }
+      else if (c.run && (v ^ c.mode) & 0x60) {  // another mode on the go: the count stays where it is
+        const rounds = this.ctcRounds(n, now), count = this.ctcCount(n, now), part = (now - c.start) % this.ctcStep({ mode: v });
+        c.done = rounds;
+        c.start = now - part - count * this.ctcStep({ mode: v });
+        c.base = (n ? this.ctcRounds(n - 1, now) : 0) - count;
+      }
       c.mode = v;
       c.wantTc = !!(v & 4);
-      if (v & 2) c.run = false;
       this.ctcAllow(n, v & 0x80);
     }
     this.ctcPlan();
@@ -308,10 +348,7 @@ class Next {
     for (let n = 0; n < 8; n++) {
       const c = this.ctc[n];
       if (!c.run || !(this.ctcEnabled & (1 << n))) continue;
-      const period = this.ctcPeriod(n);
-      if (period === Infinity) continue;
-      const from = c.mode & 0x40 ? this.ctc[n - 1].start : c.start;
-      due = Math.min(due, from + (c.seen + 1) * period);
+      due = Math.min(due, this.ctcWhen(n, c.seen + 1));
     }
     this.ctcDue = due;
   }
@@ -784,6 +821,7 @@ class Next {
     const { ram, ...rest } = state.next;
     this.ram.set(ram);                      // the 8K pages are views of this array
     Object.assign(this, rest);
+    for (const c of this.ctc) { if (c.next === undefined) c.next = c.tc; c.done = c.done || 0; }   // snapshots before 1.0.4
     this.self = state.game;
     for (const [name, bytes] of state.written) this.files.set(name, bytes);
     this.written = new Set(state.written.map((w) => w[0]));
