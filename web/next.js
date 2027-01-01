@@ -126,6 +126,7 @@ class Next {
     this.ctc = Array.from({ length: 8 }, () => ({ mode: 0, tc: 256, next: 256, wantTc: false, run: false, start: 0, base: 0, done: 0, seen: 0 }));
     this.ctcEnabled = 0;                    // which of them interrupt: a bit each
     this.ctcDue = Infinity;                 // when the next such interrupt comes, in 28 MHz clocks
+    this.quiet = 0;                         // see plan()
     this.map();
   }
 
@@ -164,6 +165,7 @@ class Next {
   // ---- registers ----
   setReg(r, v) {
     const reg = this.reg;
+    this.quiet = 0;
     this.catchUp();                         // what is above the beam keeps the old settings
     switch (r) {
       // the four DACs of digital sound: #2C is the left one, #2E the right one, #2D both outer ones
@@ -351,6 +353,22 @@ class Next {
       due = Math.min(due, this.ctcWhen(n, c.seen + 1));
     }
     this.ctcDue = due;
+    this.quiet = 0;
+  }
+  // The processor makes up to 100 thousand instructions in a frame, and only a few hundred times there is
+  // something to do between two of them. This finds the T-state until which there is nothing: no new line to
+  // draw, no interrupt. Whatever can bring something nearer (a register, a timer) puts 0 here. An interrupt
+  // that waits until the program allows it also gives 0
+  plan() {
+    const m = this.m, t = m.cpu.tstates, lineT = LINE_T * this.mult, control = this.reg[0x22];
+    let q = (this.nextLine + 1) * lineT;
+    if (!(control & 4) && !m.irqDone && t < m.intLen) q = 0;
+    if ((control & 2) && !this.lineIntDone) {
+      const from = ((((control & 1) << 8) | this.reg[0x23]) + FIRST_LINE) % LINES * lineT;
+      if (t < from) q = Math.min(q, from); else if (t < from + lineT) q = 0;
+    }
+    if (this.ctcDue !== Infinity) q = Math.min(q, (this.ctcDue / 8 - m.frameBase) * this.mult);
+    this.quiet = q;
   }
   ctcInterrupt() {
     const now = this.clock();
@@ -896,7 +914,7 @@ function soft(v) {
 }
 
 // what a snapshot does not take from the Next object: the wiring, and the things kept separately
-const NOT_SAVED = ['m', 'rom', 'page', 'rd', 'wrp', 'line', 'files', 'onMissing', 'self', 'opened', 'written', 'unknown', 'ays', 'drawing'];
+const NOT_SAVED = ['m', 'quiet', 'rom', 'page', 'rd', 'wrp', 'line', 'files', 'onMissing', 'self', 'opened', 'written', 'unknown', 'ays', 'drawing'];
 const MACHINE = ['border', 'beeper', 'dac', 'frameBase', 'frames', 'frameT', 'intLen', 'irqDone'];
 const ARRAYS = { Uint8Array, Uint16Array, Uint32Array, Int32Array, Float32Array, Float64Array };
 
@@ -963,6 +981,19 @@ const OWN = {
     this.beepLog = []; this.beepStart = this.beeper;
     this.pitStart = this.pit.ch.map((c) => Object.assign({}, c));
   },
+  runFrame() {
+    if (this.breaks.size || this.watches.length || this.tempBreak >= 0) { Object.getPrototypeOf(this).runFrame.call(this); return; }
+    if (this.brk) return;
+    if (!this.midFrame) this.beginFrame();
+    const cpu = this.cpu, n = this.next;
+    this.skipBreak = false;
+    n.quiet = 0;
+    while (cpu.tstates < this.frameT) {
+      if (cpu.tstates >= n.quiet || cpu.pc === 8) { this.beforeInstr(); n.plan(); }
+      cpu.step();
+    }
+    this.endFrame();
+  },
   beforeInstr() {
     const cpu = this.cpu, n = this.next, lineT = LINE_T * n.mult;
     if (cpu.tstates >= (n.nextLine + 1) * lineT) n.catchUp();
@@ -1013,6 +1044,27 @@ const OWN = {
   saveSNA() { throw new Error('a Next keeps its snapshots in .nxs files'); },
 };
 
+// The processor of a Next never waits for the picture, so its bus cycles are plain sums: the same T-states as in z80.js
+const BUS = {
+  ts() { this.tstates++; },
+  internal(a, n) { this.tstates += n; },
+  rd(a) { a &= 0xffff; this.tstates += 3; return this.nx.rd[a >> 13][a & 0x1fff]; },
+  wr(a, v) { a &= 0xffff; this.tstates += 3; const p = this.nx.wrp[a >> 13]; if (p) p[a & 0x1fff] = v; },
+  imm() {
+    const pc = this.pc;
+    this.tstates += 3;
+    this.pc = (pc + 1) & 0xffff;
+    return this.nx.rd[pc >> 13][pc & 0x1fff];
+  },
+  fetch() {
+    const pc = this.pc, r = this.r;
+    this.tstates += 4;
+    this.pc = (pc + 1) & 0xffff;
+    this.r = (r & 0x80) | ((r + 1) & 0x7f);
+    return this.nx.rd[pc >> 13][pc & 0x1fff];
+  },
+};
+
 function enterNext(m, rom48) {
   if (m.next) return;
   m.cpld = null; m.cpldLive = false;
@@ -1022,10 +1074,14 @@ function enterNext(m, rom48) {
   const cpu = m.cpu;
   cpu.bus = m;
   cpu.z80n = true;
-  cpu.ts = function () { this.tstates++; };            // no contention: nothing to ask
   m.model = 'next';
   m.kvu = false;
   m.next = new Next(m, rom48);
+  const own = Object.create(Object.getPrototypeOf(cpu));
+  for (const name of Object.keys(BUS)) Object.defineProperty(own, name, { value: BUS[name], writable: true, configurable: true });
+  Object.defineProperty(cpu, 'nx', { value: m.next, configurable: true });
+  Object.setPrototypeOf(cpu, own);
+  m.setWatches(m.watches);                  // they stand on the bus cycles
   m.aySynth = new TurboSound(m.beforeNext.ay.constructor);
   m.aySynth.nx = m.next;
   m.dacGain = 1.7;                          // on a Next the digital sound is as loud as the music
@@ -1039,7 +1095,9 @@ function enterNext(m, rom48) {
 function leaveNext(m) {
   if (!m.next) return;
   for (const name of Object.keys(OWN)) delete m[name];
-  delete m.cpu.ts;
+  Object.setPrototypeOf(m.cpu, Object.getPrototypeOf(Object.getPrototypeOf(m.cpu)));
+  delete m.cpu.nx;
+  m.setWatches(m.watches);
   m.cpu.z80n = false;
   m.next = null;
   m.dacGain = 1;
